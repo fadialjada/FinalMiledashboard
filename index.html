@@ -8527,17 +8527,34 @@ html[data-dashboard-theme="grey"] .metrics-response-table {
 html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"]) .metrics-response-table {
     --response-track: rgb(0 0 0 / 15%);
 }
-/* The screenshot renderer alone sets this attribute. Coaching uses a dedicated card palette. */
-html[data-screenshot-theme="grey"] .brief-card.compact .brief-head {
-    background: linear-gradient(115deg, var(--fmo-theme-raised), var(--fmo-theme-card) 65%);
-}
-html[data-screenshot-theme="grey"] .brief-card.compact :is(.brief-meta, .brief-coaching) {
-    background: var(--fmo-theme-deep);
+/* The live card uses the dashboard palette. The PNG renderer sets its own theme on its copy. */
+html:is([data-dashboard-theme="grey"], [data-dashboard-theme="steel"], [data-dashboard-theme="stone"], [data-dashboard-theme="linen"]) .driver-coaching-dialog .brief-card.compact {
+    background: var(--fmo-theme-card);
     border-color: var(--fmo-theme-line);
-}
-html[data-screenshot-theme="grey"] .brief-card.compact .brief-coaching { border-left-color: #44a98a; }
-html[data-screenshot-theme="grey"] .brief-card.compact :is(.brief-heading h3, .brief-original-text, .brief-message) {
     color: var(--fmo-theme-ink);
+    & .brief-head { background: linear-gradient(115deg, var(--fmo-theme-raised), var(--fmo-theme-card) 65%); }
+    & .brief-meta, & .brief-coaching { background: var(--fmo-theme-deep); border-color: var(--fmo-theme-line); }
+    & .brief-coaching { border-left-color: var(--fmo-theme-good); }
+    & .brief-original-text { border-left-color: var(--fmo-theme-line); }
+    & :is(.brief-heading h3, .brief-original-text, .brief-message, .brief-author-left strong, .brief-meta strong, .brief-call-codes dd, .brief-coach-label strong) { color: var(--fmo-theme-ink); }
+    & :is(.brief-author, .brief-author-left svg, .brief-meta > span, .brief-meta svg, .brief-hardware-mark, .brief-section-label, .brief-call-codes dt) { color: var(--fmo-theme-muted); }
+    & .brief-coach-label .brief-section-label { color: var(--fmo-theme-good); }
+    & .brief-fault { color: var(--fmo-theme-warn); background: var(--fmo-theme-warnBg); border-color: currentColor; }
+    & .brief-category { color: var(--fmo-theme-ink); background: var(--fmo-theme-raised); border-color: var(--fmo-theme-line); }
+}
+html[data-dashboard-theme="grey"] .driver-coaching-dialog.dc-overlay,
+html[data-dashboard-theme="grey"] .driver-coaching-dialog .dc-image-overlay {
+    background: rgb(0 0 0 / 75%) !important;
+}
+html[data-dashboard-theme="grey"] .driver-coaching-dialog .dc-editor-actions button {
+    background: var(--fmo-theme-raised) !important;
+    border-color: var(--fmo-theme-line);
+    color: var(--fmo-theme-ink) !important;
+}
+html[data-dashboard-theme="grey"] .driver-coaching-dialog :is(.dc-editor-actions .dc-primary, .dc-image-footer a) {
+    background: var(--fmo-theme-accent) !important;
+    border-color: var(--fmo-theme-accent);
+    color: var(--fmo-theme-onAccent) !important;
 }
 html[data-screenshot-theme="grey"] .balanced-picture-theme [data-screenshot-surface] table th {
     background-color: var(--fmo-theme-header) !important;
@@ -16150,11 +16167,12 @@ const copyScreenshotImageForEmail = async (createImage, options = {}) => {
         const driverCoachingDate = dateKey => /^\d{4}-\d{2}-\d{2}$/.test(dateKey || '') ? new Date(dateKey+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}) : '';
         const driverCoachingTime = value => Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString('en-US',{timeZone:ACTIVE_LOCATION_TIME_ZONE,month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}) : '';
         // Render these small labels separately so PNG text uses the same visual center as its icon.
-        const driverCoachingScreenshotClone = async element => {
-            if (document.fonts?.ready) await document.fonts.ready;
+        const driverCoachingScreenshotClone = async (clone, element) => {
+            prepareScreenshotSurface(element);
+            if (clone.fonts?.ready) await clone.fonts.ready;
             const cardRect=element.getBoundingClientRect(),scale=getScreenshotScale(cardRect.width,cardRect.height);
             const badges=await Promise.all([...element.querySelectorAll('.brief-fault,.brief-category')].map(async badge=>{
-                const style=getComputedStyle(badge),rect=badge.getBoundingClientRect(),svg=badge.querySelector('svg');
+                const style=clone.defaultView.getComputedStyle(badge),rect=badge.getBoundingClientRect(),svg=badge.querySelector('svg');
                 const width=rect.width-parseFloat(style.borderLeftWidth)-parseFloat(style.borderRightWidth);
                 const height=rect.height-parseFloat(style.borderTopWidth)-parseFloat(style.borderBottomWidth);
                 const canvas=document.createElement('canvas');canvas.width=Math.ceil(width*scale);canvas.height=Math.ceil(height*scale);
@@ -16184,22 +16202,20 @@ const copyScreenshotImageForEmail = async (createImage, options = {}) => {
                 if (svg) {
                     const icon=svg.cloneNode(true);icon.setAttribute('xmlns','http://www.w3.org/2000/svg');
                     icon.setAttribute('width',String(iconWidth));icon.setAttribute('height',String(iconHeight));
-                    icon.setAttribute('stroke',getComputedStyle(svg).color);
+                    icon.setAttribute('stroke',clone.defaultView.getComputedStyle(svg).color);
                     const image=new Image();image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(icon));
                     await image.decode();context.drawImage(image,start,(height-iconHeight)/2,iconWidth,iconHeight);
                 }
                 return {selector:badge.classList.contains('brief-fault')?'.brief-fault':'.brief-category',width:rect.width,height:rect.height,url:canvas.toDataURL('image/png')};
             }));
-            return clone=>{
-                const surface=clone.getElementById('driver-coaching-export');prepareScreenshotSurface(surface);
-                for (const badge of badges) {
-                    const target=surface.querySelector(badge.selector),image=clone.createElement('img');
-                    image.src=badge.url;image.alt=target.textContent.trim();
-                    Object.assign(image.style,{position:'absolute',inset:'0',width:'100%',height:'100%',display:'block',maxWidth:'none'});
-                    target.replaceChildren(image);
-                    Object.assign(target.style,{position:'relative',width:badge.width+'px',height:badge.height+'px',boxSizing:'border-box',padding:'0',flexShrink:'0'});
-                }
-            };
+            for (const badge of badges) {
+                const target=element.querySelector(badge.selector),image=clone.createElement('img');
+                image.src=badge.url;image.alt=target.textContent.trim();
+                Object.assign(image.style,{position:'absolute',inset:'0',width:'100%',height:'100%',display:'block',maxWidth:'none'});
+                target.replaceChildren(image);
+                Object.assign(target.style,{position:'relative',width:badge.width+'px',height:badge.height+'px',boxSizing:'border-box',padding:'0',flexShrink:'0'});
+                await image.decode();
+            }
         };
 
         const DriverCoachingCard = ({source,record}) => {
@@ -16255,7 +16271,7 @@ const copyScreenshotImageForEmail = async (createImage, options = {}) => {
                 if(editing||!selected||capturing)return;setCapturing(true);setError('');
                 try{
                     const element=document.getElementById('driver-coaching-export'),rect=element.getBoundingClientRect();
-                    const blob=await downloadScreenshotPng(element,'Driver-Coaching.png',{width:rect.width,height:rect.height,useCORS:true,logging:false,scrollX:0,scrollY:0,onclone:await driverCoachingScreenshotClone(element)},true);
+                    const blob=await downloadScreenshotPng(element,'Driver-Coaching.png',{width:rect.width,height:rect.height,useCORS:true,logging:false,scrollX:0,scrollY:0,onclone:driverCoachingScreenshotClone},true);
                     if(imageRef.current)URL.revokeObjectURL(imageRef.current);const url=URL.createObjectURL(blob);imageRef.current=url;
                     const img=new Image();img.src=url;await img.decode();setCopyNotice('');setImage({url,width:img.naturalWidth,height:img.naturalHeight,blob});
                 }catch(error){setError(error.message || 'The coaching screenshot could not be prepared.');}finally{setCapturing(false);}
@@ -17034,7 +17050,7 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
                 </div></div>
             </section>;
         };
-        const SameDayRouteCards = ({teams,onOpen,openRowId}) => !teams.length?null:<div className={'mt-4 grid grid-cols-1 gap-4'+(teams.length>1?' md:grid-cols-2':'')}>
+        const SameDayRouteCards = ({teams,onOpen,openRowId}) => !teams.length?null:<div className={'mb-4 grid grid-cols-1 gap-4'+(teams.length>1?' md:grid-cols-2':'')}>
             {teams.map(team=>{const {row,spec,tone,label,eta}=team;const statusColor=tone==='red'?'text-rose-400':tone==='green'?'text-emerald-400':tone==='amber'?'text-amber-400':'text-slate-400';return <div key={String(row.id)} data-dashboard-card="same-day" data-same-day-route={String(row.id)} role="region" aria-label={spec.name+' '+(row.serviceUnit || '')} className="bg-slate-800 p-5 rounded-xl border border-slate-700 shadow-md flex justify-between items-center relative overflow-hidden group">
                 <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 opacity-5 group-hover:opacity-10 transition-opacity pointer-events-none"><Truck className="w-24 h-24 text-slate-100"/></div>
                 <div className="flex flex-col relative z-10 min-w-0"><span className="dashboard-card-title text-slate-400 mb-1 flex items-center gap-1.5"><Truck className="w-3.5 h-3.5 text-indigo-400 shrink-0"/>{spec.name}</span><span className="text-lg font-semibold text-white leading-tight mt-1">{row.serviceUnit || 'Same-day route'}</span><button type="button" aria-expanded={String(openRowId)===String(row.id)} onClick={()=>onOpen(String(row.id))} className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-300 mt-1.5 text-left">Arrival details<ChevronRight className="w-3 h-3"/></button></div>
@@ -24969,6 +24985,10 @@ function LeadershipAccessPage(){
 
                                     {routeQuickNotice && <div role="status" className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-slate-600 bg-slate-800 px-4 py-3 text-sm text-slate-200" data-dashboard-edit-ignore="true"><span>{routeQuickNotice}</span><button type="button" aria-label="Dismiss route progress message" onClick={()=>setRouteQuickNotice('')}><X className="h-4 w-4"/></button></div>}
                                     <OverviewRouteIssues notes={data.shiftNotes} onOpen={note=>{setActiveTab('notes');setShiftNotesView('notes');openShiftNoteSearchResult({note,dateKey:activeDate});}} onUpdate={canEditSection('notes') ? openRouteQuickUpdate : undefined}/>
+                                    <SameDayRouteCards teams={sameDayArrivalTeams} openRowId={sameDayArrivalOpen} onOpen={rowId=>setSameDayArrivalOpen(current=>current===rowId?null:rowId)}/>
+                                    {selectedSameDayArrival&&<SameDayArrivalReminder key={selectedSameDayArrival.state.assignmentKey} team={selectedSameDayArrival}
+                                        busy={Boolean(sameDayArrivalBusy[sameDayArrivalActionKey(selectedSameDayArrival)])} error={sameDayArrivalErrors[sameDayArrivalActionKey(selectedSameDayArrival)] || ''}
+                                        canUpdate={canEditSection('routes') && !isLoading && activeDate===preloadClock.dateKey} onAction={(action,value)=>updateSameDayArrival(selectedSameDayArrival,action,value)} onClose={()=>setSameDayArrivalOpen(null)}/>}
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div data-dashboard-card="completed" role="region" aria-label="Completed Routes" className="bg-slate-800 p-5 rounded-xl border border-slate-700 shadow-md flex justify-between items-center relative overflow-hidden group">
                                             <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 opacity-5 group-hover:opacity-10 transition-opacity pointer-events-none"><CheckCircle2 className="w-24 h-24 text-slate-100" /></div>
@@ -25016,10 +25036,6 @@ function LeadershipAccessPage(){
                                             </div>
                                         </div>
                                     </div>
-                                    <SameDayRouteCards teams={sameDayArrivalTeams} openRowId={sameDayArrivalOpen} onOpen={rowId=>setSameDayArrivalOpen(current=>current===rowId?null:rowId)}/>
-                                    {selectedSameDayArrival&&<div className="mt-4"><SameDayArrivalReminder key={selectedSameDayArrival.state.assignmentKey} team={selectedSameDayArrival}
-                                        busy={Boolean(sameDayArrivalBusy[sameDayArrivalActionKey(selectedSameDayArrival)])} error={sameDayArrivalErrors[sameDayArrivalActionKey(selectedSameDayArrival)] || ''}
-                                        canUpdate={canEditSection('routes') && !isLoading && activeDate===preloadClock.dateKey} onAction={(action,value)=>updateSameDayArrival(selectedSameDayArrival,action,value)} onClose={()=>setSameDayArrivalOpen(null)}/></div>}
                                 </section>
 
                                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
