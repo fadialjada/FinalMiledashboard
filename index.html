@@ -8509,6 +8509,24 @@ html[data-dashboard-theme="grey"] body.balanced-picture-theme :focus-visible:not
 .metrics-row-drag-preview { box-shadow: 0 8px 20px rgba(0,0,0,.2); outline: 2px solid currentColor; }
 
 </style>
+<style id="driver-event-popup-style">
+.driver-event-popup {
+    position: fixed; z-index: 135; right: max(1rem,env(safe-area-inset-right)); bottom: max(1rem,env(safe-area-inset-bottom));
+    box-sizing: border-box; width: min(22rem,calc(100vw - 2rem)); max-height: 85dvh; overflow: auto; overflow-wrap: anywhere;
+    padding: 1rem; border: 1px solid var(--fmo-theme-line,#475569); border-radius: 1rem;
+    border-top: 3px solid var(--fmo-theme-info,#93c5fd); background: var(--fmo-theme-card,#1e293b);
+    color: var(--fmo-theme-ink,#f1f5f9); box-shadow: 0 12px 38px rgba(0,0,0,.3);
+}
+.driver-event-popup[data-kind="arrival"] { border-top-color: var(--fmo-theme-warn,#fbbf24); }
+.driver-event-popup h2 { font-size: 1rem; font-weight: 750; }
+.driver-event-popup .driver-event-details { margin: .65rem 0 .9rem; line-height: 1.5; font-size: .875rem; }
+.driver-event-popup .driver-event-time { margin-top: .35rem; font-size: .78rem; color: var(--fmo-theme-muted,#cbd5e1); }
+.driver-event-popup .driver-event-error { color: var(--fmo-theme-bad,#fda4af); margin-bottom: .65rem; }
+.driver-event-popup button { min-height: 44px; padding: .45rem .9rem; border-radius: .6rem; font-size: .875rem; font-weight: 650; border: 1px solid var(--fmo-theme-line,#64748b); }
+.driver-event-popup .driver-event-action { background: var(--fmo-theme-accent,#4338ca); color: var(--fmo-theme-onAccent,white); }
+.driver-event-popup button:disabled { opacity: .65; }
+.driver-event-popup :focus-visible,.driver-event-popup:focus-visible { outline: 2px solid var(--fmo-theme-info,#93c5fd); outline-offset: 2px; }
+</style>
 <style id="dashboard-notification-badge-red">
 @media screen {
 html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dashboard-theme="linen"],[data-dashboard-theme="grey"]) body.balanced-picture-theme #root .dashboard-header .dashboard-notification-badge {background:#c62828!important;color:#ffffff!important;}
@@ -19414,7 +19432,7 @@ const WeeklyBillingFinalReconciliation = ({draft,sourceReport,restoreSource,expo
             const grant = registry.enabled && !owner ? await getDocFromServer(locationGrantRef(account.uid)) : null;
             const assignment = normalizeLocationAccess(grant?.data(), registry);
             const memberships = owner ? {} : await getLocationMemberships(registry,account.uid);
-            return {registry,assignment,owner,registryAvailable:snapshot!==null,allowed:accessibleLocations(registry,assignment,owner,memberships)};
+            return {uid:account.uid,registry,assignment,owner,registryAvailable:snapshot!==null,allowed:accessibleLocations(registry,assignment,owner,memberships)};
         };
         const activateLocationRegistry = async account => {
             const registry = await runTransaction(db, async transaction => {
@@ -19870,14 +19888,16 @@ function LeadershipAccessPage(){
         const driverPortalAllowed = (action,account,kind) => {
             if (!account?.uid || account.uid.startsWith('drv_')) return false;
             if (['driverProvision','contractorProvision','driverDisable','contractorDisable'].includes(action)) return canManageLocationRecords(account);
-            const section=['driverDispatchArrival','driverDispatchHours'].includes(action) ? 'routes' : action==='driverShareFeedback' ? ({customer:'metrics',coaching:'shiftNotes'})[kind] : '';
             const profile=accessProfilesCache.get(account.uid);
+            if(action==='driverAcknowledgeArrival')
+                return profile?.enabled===true && (canManageLocationRecords(account) || driverEventRouteView(account.uid,profile));
+            const section=['driverDispatchArrival','driverDispatchHours'].includes(action) ? 'routes' : action==='driverShareFeedback' ? ({customer:'metrics',coaching:'shiftNotes'})[kind] : '';
             return Boolean(section && (canManageLocationRecords(account) || (profile?.permissions?.[section]===true && accountCanAction(account,section,'edit',profile))));
         };
         const driverStaffCall = async (action,payload,uid,current) => {
             const sdk=await loadDashboardFunctions();
             if (!current() || auth.currentUser?.uid!==uid || payload.site!==ACTIVE_LOCATION || !driverPortalAllowed(action,auth.currentUser,payload.kind))
-                throw new Error('Your account, location or editing access changed. Reopen this action.');
+                throw new Error('Your account, location or access changed. Reopen this action.');
             return (await sdk.httpsCallable(sdk.getFunctions(app,'us-central1'),action)(payload)).data;
         };
         const useDriverStaffAction = enabled => {
@@ -19953,6 +19973,117 @@ function LeadershipAccessPage(){
                 </fieldset></form><DriverStaffStatus action={action}/>
             </section>;
         };
+        const driverEventRouteView = (uid, saved) =>
+            (saved?.sectionActions?.routes?.view ?? (saved ? saved.permissions?.routes : defaultAccessProfile(uid).permissions.routes)) === true;
+        const driverEventStaffUid = (account,profile,routeAccess,context,site,routesEnabled) => {
+            const uid=account?.uid;
+            if(!uid || uid.startsWith('drv_') || auth.currentUser?.uid!==uid || profile?.uid!==uid || !profile.enabled ||
+                routeAccess?.uid!==uid || context?.uid!==uid || !context.registryAvailable || !context.allowed.includes(site) ||
+                locationIsArchived(context.registry,site) || !routesEnabled)return null;
+            return routeAccess.view || isOwnerAccount(account) || hasSiteAdmin(context,site) ? uid : null;
+        };
+        const driverEventInstant = value => typeof value==='string' && /T.*(?:Z|[+-]\d\d:\d\d)$/i.test(value) && Number.isFinite(Date.parse(value));
+        const driverEventRows = (docs,site,kind,day) => {
+            const rows=new Map();
+            for(const doc of docs){
+                const {site:eventSite,kind:eventKind,state,date,driverName,rosterId,routeId,routeNumber,timestamp,eta,arrivedAt,returnsCount,hasTrash}=doc.data();
+                if(site!==eventSite || kind!==eventKind || !portalSegment(doc.id) || !portalSegment(routeId) || !portalSegment(rosterId) ||
+                    typeof driverName!=='string' || !driverName.trim() || typeof routeNumber!=='string' || !routeNumber.trim() ||
+                    !/^\d{4}-\d\d-\d\d$/.test(date) || !driverEventInstant(timestamp))continue;
+                if(kind==='eta' ? day!==date || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(eta) : state!=='pending' || !driverEventInstant(arrivedAt))continue;
+                rows.set(doc.id,{id:doc.id,site,kind,date,driverName,rosterId,routeId,routeNumber,timestamp,eta,arrivedAt,
+                    ...(kind==='eta' && Number.isSafeInteger(returnsCount) && returnsCount>=0 ? {returnsCount,
+                        ...(returnsCount===0 && typeof hasTrash==='boolean'?{hasTrash}:{})} : {})});
+            }
+            const sorted=[...rows.values()].sort((a,b)=>Date.parse(b.timestamp)-Date.parse(a.timestamp) || b.id.localeCompare(a.id));
+            if(kind!=='eta')return sorted;
+            // Only the newest ETA for a route is actionable.
+            const seen=new Set();
+            return sorted.filter(row=>{if(seen.has(row.routeId))return false;seen.add(row.routeId);return true;});
+        };
+        function useDriverEventFeed(uid,site,kind,day=''){
+            const scope=useMemo(()=>({uid,site,kind,day}),[uid,site,kind,day]);
+            const [result,setResult]=useState(null),[attempt,setAttempt]=useState(0);
+            const key=JSON.stringify(['driver-popups',site,uid,kind]);
+            const readDismissed=()=>{try{const ids=JSON.parse(localStorage.getItem(key));return Array.isArray(ids)?ids:[];}catch{return [];}};
+            useLayoutEffect(()=>{
+                if(!uid || uid!==auth.currentUser?.uid)return;
+                let live=true;
+                const current=()=>live && uid===auth.currentUser?.uid;
+                setResult({scope,rows:[],dismissed:readDismissed(),confirmed:[],error:false});
+                const ref=collection(db,'artifacts',workspaceKey(site),'public','data','driverArrivalEvents');
+                const filter=kind==='arrival'?where('state','==','pending'):where('date','==',day);
+                const q=query(ref,where('site','==',site),where('kind','==',kind),filter);
+                const stop=onSnapshot(q,{includeMetadataChanges:true},snapshot=>{
+                    if(!current())return;
+                    const verified=!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites;
+                    const rows=verified?driverEventRows(snapshot.docs,site,kind,day):[];
+                    const ids=new Set(rows.map(row=>row.id));
+                    setResult(old=>old?.scope===scope?{...old,rows,error:false,confirmed:verified?old.confirmed.filter(id=>ids.has(id)):old.confirmed}:old);
+                },()=>{if(current())setResult(old=>old?.scope===scope?{...old,rows:[],error:true}:old);});
+                const sync=event=>{if(current() && event.key===key){const dismissed=readDismissed();setResult(old=>old?.scope===scope?{...old,dismissed}:old);}};
+                window.addEventListener('storage',sync);
+                return ()=>{live=false;stop();window.removeEventListener('storage',sync);};
+            },[scope,attempt]);
+            const ready=Boolean(uid && auth.currentUser?.uid===uid && result?.scope===scope);
+            const rows=ready?result.rows.filter(row=>!result.confirmed.includes(row.id)):[];
+            const dismiss=id=>{
+                if(!rows.some(row=>row.id===id))return;
+                const hidden=new Set([...readDismissed(),...result.dismissed,id]);
+                const dismissed=rows.map(row=>row.id).filter(key=>hidden.has(key));
+                try{localStorage.setItem(key,JSON.stringify(dismissed));}catch{}
+                setResult(old=>old?.scope===scope?{...old,dismissed}:old);
+            };
+            const resolve=id=>setResult(old=>old?.scope===scope?{...old,confirmed:[...new Set([...old.confirmed,id])]}:old);
+            return {rows,undismissed:rows.filter(row=>!result.dismissed.includes(row.id)),dismiss,resolve,error:ready && result.error,retry:()=>setAttempt(n=>n+1)};
+        }
+        function useDriverArrivalAcknowledgement(uid,site,allowed,resolve){
+            const session=useMemo(()=>({active:false,inFlight:new Set()}),[uid,site,allowed]);
+            const [feedback,setFeedback]=useState(null);
+            useLayoutEffect(()=>{session.active=true;return ()=>{session.active=false;};},[session]);
+            const acknowledge=async event=>{
+                const current=()=>session.active && allowed && uid===auth.currentUser?.uid;
+                if(!current() || event.site!==site || event.kind!=='arrival' || session.inFlight.has(event.id))return;
+                session.inFlight.add(event.id);
+                const update=error=>setFeedback(old=>({session,errors:{...(old?.session===session?old.errors:{}),[event.id]:error}}));
+                update('');
+                try{
+                    const reply=await driverStaffCall('driverAcknowledgeArrival',{site,date:event.date,routeId:event.routeId,eventId:event.id},uid,current);
+                    if(!current())return;
+                    if(!(reply?.acknowledged===true && driverEventInstant(reply.arrivedAt)) && !(reply?.acknowledged===false && reply.obsolete===true))
+                        throw new Error('Arrival acknowledgement could not be confirmed. Try again.');
+                    resolve(event.id);
+                }catch(error){if(current())update(error?.message || 'Could not acknowledge this arrival. Try again.');}
+                finally{session.inFlight.delete(event.id);}
+            };
+            return {acknowledge,pending:session.inFlight,errors:feedback?.session===session?feedback.errors:{}};
+        }
+        function DriverEventPopup({event,zone,canAcknowledge,fromBell,dismiss,ack}){
+            const arrival=event.kind==='arrival',busy=ack.pending.has(event.id),error=ack.errors[event.id];
+            const panel=useRef(null);
+            useLayoutEffect(()=>{
+                if(!fromBell)return;
+                panel.current?.focus();
+                return ()=>{if(panel.current?.contains(document.activeElement))document.querySelector('button[title="Notifications"]')?.focus();};
+            },[fromBell]);
+            const reported=arrival?event.arrivedAt:event.timestamp;
+            return <section ref={panel} tabIndex={-1} role="dialog" aria-labelledby="driver-popup-title" aria-describedby="driver-popup-details"
+                data-dashboard-edit-ignore="true" data-html2canvas-ignore="true" onKeyDown={e=>{if(e.key==='Escape' && !busy){e.stopPropagation();dismiss();}}}
+                data-kind={event.kind} className="driver-event-popup">
+                <h2 id="driver-popup-title">{arrival?'Driver arrival awaiting acknowledgement':'Driver ETA update'}</h2>
+                <div id="driver-popup-details" role="status" className="driver-event-details">
+                    <p><strong>{event.driverName}</strong> · {event.routeNumber}</p>
+                    {!arrival && <p>ETA <strong>{formatTime(event.eta)}</strong> · {event.date} · {LOCATION_CLOCKS[zone].label}</p>}
+                    {!arrival && event.returnsCount!==undefined && <p>Returns: {event.returnsCount}{event.hasTrash!==undefined && (' · Trash: '+(event.hasTrash?'Yes':'No'))}</p>}
+                    <p className="driver-event-time">{arrival?'Arrived':'Reported'} <time dateTime={reported}>{new Date(reported).toLocaleString('en-US',{timeZone:zone,month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'})}</time></p>
+                </div>
+                {error && <p role="alert" className="driver-event-error">{error}</p>}
+                <div className="flex gap-2">
+                    {arrival && canAcknowledge && <button type="button" aria-busy={busy} disabled={busy} onClick={()=>ack.acknowledge(event)} className="driver-event-action">{busy?'Acknowledging…':error?'Retry acknowledgement':'Acknowledge'}</button>}
+                    <button type="button" disabled={busy} onClick={dismiss} className={arrival && canAcknowledge?'':'driver-event-action'}>Dismiss</button>
+                </div>
+            </section>;
+        }
         const routeDriverCheckedIn = route => Boolean(route?.checkedIn);
         const driverWorkedTotal = (hours,minutes) => {
             if(!/^\d+$/.test(hours)||!/^\d{1,2}$/.test(minutes)||Number(minutes)>59)return null;
@@ -20047,8 +20178,23 @@ function LeadershipAccessPage(){
             return matches.length===1 && portalRosterActive(matches[0]) && portalNamesMatch(matches[0],row.driver) ? matches[0] : null;
         };
         const sameRouteDriver = (a,b) => (a?.driver || '')===(b?.driver || '') && String(a?.driverRosterId ?? '')===String(b?.driverRosterId ?? '');
-        const clearRouteDriverArrival = row => {
-            for(const field of ['driverEta','driverEtaNote','driverEtaRosterId','driverArrivedAt','driverArrivalRosterId','driverWorkedMinutes','driverHoursRosterId'])delete row[field];
+        const routeDriverReportFields = ['driverEta','driverEtaNote','driverEtaRosterId','driverReturnsCount','driverHasTrash','driverArrivalRequestId','driverArrivalPreviousEta','driverArrivedAt','driverArrivalRosterId','driverWorkedMinutes','driverHoursRosterId'];
+        const copyRouteDriverFields = (target,source,fields) => {
+            for(const field of fields){
+                if(Object.hasOwn(source,field))target[field]=source[field];else delete target[field];
+            }
+        };
+        const routeTimeAfterDriverChange = row => {
+            if(!row.driverEta || row.timeOffDock!==row.driverEta)return row.timeOffDock;
+            // The report may have replaced the ETA with the very same warehouse clock minute.
+            return driverEventInstant(row.driverArrivedAt) && taskDueInput(row.driverArrivedAt).slice(-5)===row.timeOffDock ? row.timeOffDock : '';
+        };
+        const clearRouteDriverArrival = (row,previous=row,keepLocalTime=false) => {
+            if(!keepLocalTime){
+                if(Object.hasOwn(previous,'timeOffDock'))row.timeOffDock=routeTimeAfterDriverChange(previous);
+                else delete row.timeOffDock;
+            }
+            for(const field of routeDriverReportFields)delete row[field];
             row.checkedIn=false;
         };
         const bindChangedRouteDrivers = (before,rows,lists,choice) => {
@@ -20098,11 +20244,23 @@ function LeadershipAccessPage(){
             if(saving && local?.driverAssignmentNeedsReview)throw new Error('Confirm the changed driver assignment in the Route Table before saving.');
             if(!local || !before)return merged;
             if(sameRouteDriver(before,local)){
-                if(Boolean(local.checkedIn)===Boolean(before.checkedIn))return merged;
-                // A checkbox edit belongs to the driver who was on the row when it was made.
-                if(remote && !sameRouteDriver(before,remote))return {...merged,checkedIn:Boolean(remote.checkedIn)};
-                if(local.checkedIn && remote?.checkedIn)return merged;
-                const next={...merged,checkedIn:Boolean(local.checkedIn)};
+                if(!remote)return merged;
+                const next={...merged};
+                // Report metadata and pending request IDs belong to the saved assignment.
+                const sameDriver=sameRouteDriver(before,remote);
+                copyRouteDriverFields(next,remote,routeDriverReportFields);
+                if(!sameDriver || !Object.hasOwn(local,'timeOffDock') || (local.timeOffDock || '')===(before.timeOffDock || ''))
+                    copyRouteDriverFields(next,remote,['timeOffDock']);
+                if(!sameDriver || !Object.hasOwn(local,'checkedIn') || Boolean(local.checkedIn)===Boolean(before.checkedIn) || Boolean(local.checkedIn)===Boolean(remote.checkedIn)){
+                    copyRouteDriverFields(next,remote,['checkedIn']);
+                    return next;
+                }
+                if(local.checkedIn && remote.driverArrivalRequestId){
+                    if(saving)throw new Error('A driver arrival is pending. Acknowledge it in Notifications.');
+                    return {...next,checkedIn:false};
+                }
+                next.checkedIn=Boolean(local.checkedIn);
+                delete next.driverArrivalRequestId;
                 delete next.driverArrivedAt;
                 delete next.driverArrivalRosterId;
                 return next;
@@ -20110,14 +20268,22 @@ function LeadershipAccessPage(){
             if(remote && !sameRouteDriver(before,remote) && !sameRouteDriver(remote,local)){
                 if(saving)throw new Error('The saved driver assignment for '+(local.serviceUnit || local.route || local.id)+' changed. Reopen the Route Table and confirm the current driver.');
                 const conflict={...merged,driver:remote.driver,driverAssignmentNeedsReview:true};
-                delete conflict.driverRosterId;clearRouteDriverArrival(conflict);
+                delete conflict.driverRosterId;clearRouteDriverArrival(conflict,remote);
                 return conflict;
             }
             const next={...merged,driver:local.driver};
             if(local.driverRosterId==null)delete next.driverRosterId;else next.driverRosterId=local.driverRosterId;
-            if(remote && !sameRouteDriver(remote,local) && !local.checkedIn && !local.driverArrivedAt &&
-                (portalName(remote.driver)!==portalName(local.driver) || (remote.driverRosterId!=null && String(remote.driverRosterId)!==String(local.driverRosterId ?? ''))))
-                clearRouteDriverArrival(next);
+            const inheritedTime=!Object.hasOwn(local,'timeOffDock') || local.timeOffDock===before.timeOffDock ||
+                local.timeOffDock===routeTimeAfterDriverChange(before);
+            if(remote && sameRouteDriver(remote,local)){
+                // Another dispatcher already made this assignment. Its driver may have reported since.
+                copyRouteDriverFields(next,remote,[...routeDriverReportFields,'checkedIn']);
+                if(inheritedTime)copyRouteDriverFields(next,remote,['timeOffDock']);
+            } else if(remote && (portalName(remote.driver)!==portalName(local.driver) ||
+                [remote.driverRosterId,remote.driverEtaRosterId,remote.driverArrivalRosterId,remote.driverHoursRosterId]
+                    .some(id=>id!=null && String(id)!==String(local.driverRosterId ?? '')))){
+                clearRouteDriverArrival(next,remote,!inheritedTime);
+            }
             return next;
         };
         const driverShareRecipient = (lists,name,id,confirmed=false) => {
@@ -20696,6 +20862,7 @@ function LeadershipAccessPage(){
             const preloadEnabled = routesEnabled && (!locationEnabled || canUseLocationFeature(locationContext.registry, ACTIVE_LOCATION, 'preload'));
             const CurrentUserNameLabel = isAdminUser ? 'button' : 'span';
             const [accessProfile, setAccessProfile] = useState(null);
+            const [driverEventAccess,setDriverEventAccess]=useState(null);
             const [adminGrant,setAdminGrant]=useState(null),[administratorRoles,setAdministratorRoles]=useState({}),[adminRolesAvailable,setAdminRolesAvailable]=useState(false),[adminFeatureEnabled,setAdminFeatureEnabled]=useState(false);
             const canManageUserAccounts=ACTIVE_LOCATION === 'austin' && (isAdminUser||Boolean(user?.uid&&accessProfile?.enabled&&locationContext?.registry.locationRolesVersion!==1&&adminFeatureEnabled&&adminGrant?.enabled===true));
             const canOpenSettings = isAdminUser || leadershipAccess.canManageAccess || canManageUserAccounts || Boolean(locationEnabled && allowLocationAppearance);
@@ -20922,7 +21089,8 @@ function LeadershipAccessPage(){
                 const boundRows=bindChangedRouteDrivers(data.routeTable,nextRows,masterSnapshotRef.current,driverChoice);
                 const auditedRows = markUniformAuditChanges(data.routeTable, normalizeRouteTablePrefixes(numberRouteRows(boundRows)));
                 setLocalRouteAssignmentEdit(previous => createLocalRouteAssignmentEdit(previous, data.routeTable, auditedRows, user.uid, activeDate, token));
-                setData(previous => ({ ...previous, routeTable: auditedRows }));
+                setData(previous => previous.routeTable===data.routeTable ? {...previous,routeTable:auditedRows} :
+                    {...previous,routeTable:mergeDailyRecapEdits({routeTable:data.routeTable},{routeTable:auditedRows},{routeTable:previous.routeTable},activeDate).routeTable});
             };
             const [historyData, setHistoryData] = useState([]);
             const [activeUsers, setActiveUsers] = useState([]);
@@ -21762,7 +21930,7 @@ function LeadershipAccessPage(){
                     ringDraftDirtyRef.current = false; ringDraftBaselineRef.current = null; setRingDraftDirty(false);
                     setAudioReady(window.Tone?.context.state === 'running');
                     pendingNotificationChime = null;
-                    setSettingsReady(false); setAccessProfile(null); setIsSettingsOpen(false);
+                    setSettingsReady(false); setAccessProfile(null); setDriverEventAccess(null); setIsSettingsOpen(false);
                     setAccountDraft(null); setPasswordResetDraft(null); setShowEnteredPasswords(false); setUserToDelete(null); setShowDeletedUsers(false); setAuditEvents([]); setImportedBackup(null); setRestorePreview(null);
                     setIsTeamTasksOpen(false); setTaskDraft(null); setTeamTasks([]); setTaskReadIds([]);
                     if (firebaseUser) {
@@ -23393,14 +23561,17 @@ function LeadershipAccessPage(){
             useEffect(() => {
                 if (!user || !settingsReady) return;
                 const ref = doc(db, 'artifacts', LEGACY_WORKSPACE, 'public', 'data', 'accessProfiles', user.uid);
-                return onSnapshot(ref, snapshot => {
+                return onSnapshot(ref, {includeMetadataChanges:true}, snapshot => {
+                    if(auth.currentUser?.uid!==user.uid)return;
+                    setDriverEventAccess(snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites ? null :
+                        {uid:user.uid,view:driverEventRouteView(user.uid,snapshot.data())});
                     const profile = normalizeAccessProfile(user.uid, snapshot.exists() ? snapshot.data() : null);
                     accessProfilesCache.set(user.uid, profile); setAccessProfile(profile);if(profile.name){setUserName(profile.name);currentAuditName=profile.name;}
                     if (!profile.enabled && !isOwnerAccount(user)) {
                         setAuthError('Your dashboard access was removed. Please contact Fadi.');
                         setUser(null); setIsEditing(false); setIsSettingsOpen(false); signOut(auth).catch(console.error);
                     }
-                }, error => { console.error('Account access could not be refreshed:', error); });
+                }, error => { if(auth.currentUser?.uid===user.uid)setDriverEventAccess(null);console.error('Account access could not be refreshed:', error); });
             }, [user?.uid, settingsReady]);
             useEffect(() => {
                 if((!canManageUserAccounts && !(locationEnabled && isAdminUser))||!settingsReady)return;
@@ -24987,7 +25158,19 @@ function LeadershipAccessPage(){
             const managerAlerts=useMemo(()=>managerAlertsLoaded ? getManagerAlerts({account:user,settings:savedManagerAlerts,records:historyData,schedules:allPreloadSchedules,tasks:teamTasks,recipients:managerAlertRecipients,resolutions:managerIssueResolutions,dismissals:managerAlertDismissals,now:managerAlertNow,tasksLoaded:teamTasksLoaded,recipientsLoaded:scopedRecipientsLoaded,managerNoteAcknowledgementUids:masterLists.managerNoteAcknowledgementUids}) : [],
                 [managerAlertsLoaded,user?.uid,savedManagerAlerts,historyData,allPreloadSchedules,teamTasks,taskAssignees,localManagerRecipients,masterLists.deletedDashboardUsers,managerIssueResolutions,managerAlertDismissals,managerAlertNow,teamTasksLoaded,scopedRecipientsLoaded,masterLists.managerNoteAcknowledgementUids]);
             const shiftNoteNotificationCount = shiftNoteNotificationItems.length;
-            const activityNotificationCount=shiftNoteNotificationCount+taskNotifications.length;
+            const eventUid=driverEventStaffUid(user,accessProfile,driverEventAccess,locationContext,ACTIVE_LOCATION,routesEnabled);
+            const warehouseDay=new Date(routeWindowNow).toLocaleDateString('en-CA',{timeZone:ACTIVE_LOCATION_TIME_ZONE});
+            const arrivals=useDriverEventFeed(eventUid,ACTIVE_LOCATION,'arrival');
+            const etas=useDriverEventFeed(eventUid,ACTIVE_LOCATION,'eta',warehouseDay);
+            const canAcknowledgeArrival=Boolean(eventUid && driverPortalAllowed('driverAcknowledgeArrival',user));
+            const arrivalAck=useDriverArrivalAcknowledgement(eventUid,ACTIVE_LOCATION,canAcknowledgeArrival,arrivals.resolve);
+            const [reopenedArrival,setReopenedArrival]=useState(null);
+            const reopened=reopenedArrival?.uid===eventUid && reopenedArrival.site===ACTIVE_LOCATION && arrivals.rows.find(row=>row.id===reopenedArrival.id);
+            const displayedArrival=useRef(null);
+            const driverPopup=reopened || arrivals.undismissed.find(row=>row.id===displayedArrival.current) || arrivals.undismissed[0] || etas.undismissed[0];
+            useLayoutEffect(()=>{displayedArrival.current=driverPopup?.kind==='arrival'?driverPopup.id:null;},[driverPopup?.id]);
+            const driverFeedError=arrivals.error || etas.error;
+            const activityNotificationCount=shiftNoteNotificationCount+taskNotifications.length+arrivals.rows.length;
             const bellNotificationCount=activityNotificationCount+(canManageRecords?managerAlerts.length:0)+recentInbox.count;
             useEffect(()=>{
                 managerSoundRef.current=null;managerSourceBaselineRef.current={tasks:false,recipients:false};setManagerIssueResolutions({});setManagerAlertDismissals({});setManagerAlertError('');setManagerAlertBusy(false);setNotificationView('activity');
@@ -25377,7 +25560,7 @@ function LeadershipAccessPage(){
                             <div className="dashboard-header-actions flex items-center justify-end gap-2 shrink-0">
 
                                 <div className="relative">
-                                    <button aria-label={bellNotificationCount ? `Notifications, ${bellNotificationCount} items` : 'Notifications'} onClick={() => { setIsShiftNotificationOpen(prev => !prev); setIsTeamChatOpen(false); setNotificationView(taskNotifications.length?'activity':recentInbox.count?'deletions':canManageRecords && managerAlerts.length ? 'manager' : 'activity'); }} className={`relative p-1 bg-transparent border-0 transition-all active:scale-95 cursor-pointer ${bellNotificationCount > 0 ? 'text-rose-300 hover:text-rose-200' : 'text-slate-300 hover:text-white'}`} title="Notifications">
+                                    <button aria-label={bellNotificationCount ? `Notifications, ${bellNotificationCount} items` : 'Notifications'} onClick={() => { setIsShiftNotificationOpen(prev => !prev); setIsTeamChatOpen(false); setNotificationView(taskNotifications.length || arrivals.rows.length || driverFeedError?'activity':recentInbox.count?'deletions':canManageRecords && managerAlerts.length ? 'manager' : 'activity'); }} className={`relative p-1 bg-transparent border-0 transition-all active:scale-95 cursor-pointer ${bellNotificationCount > 0 ? 'text-rose-300 hover:text-rose-200' : 'text-slate-300 hover:text-white'}`} title="Notifications">
                                         <Bell className="w-4 h-4" />
                                         {bellNotificationCount > 0 && (
                                             <span className="dashboard-notification-badge absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-black leading-4 text-center shadow-lg shadow-rose-950/40">{bellNotificationCount > 9 ? '9+' : bellNotificationCount}</span>
@@ -25388,7 +25571,7 @@ function LeadershipAccessPage(){
                                             <div className="flex items-center justify-between gap-3 border-b border-slate-800 px-4 py-3">
                                                 <div>
                                                     <div className="text-xs font-black uppercase tracking-widest text-white">Notifications</div>
-                                                    <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">{notificationView==='deletions'?'Deletion requests':canManageRecords && notificationView==='manager' ? 'Manager only' : 'Tasks, Shift Notes & Mentions'}</div>
+                                                    <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">{notificationView==='deletions'?'Deletion requests':canManageRecords && notificationView==='manager' ? 'Manager only' : arrivals.rows.length?'Driver arrivals & activity':'Tasks, Shift Notes & Mentions'}</div>
                                                 </div>
                                                 {shiftNoteNotificationCount > 0 && notificationView==='activity' && (
                                                     <button type="button" onClick={markShiftNotesSeen} aria-label="Mark shift notes and mentions read" className="rounded-lg border border-slate-700 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer">Mark notes read</button>
@@ -25397,6 +25580,12 @@ function LeadershipAccessPage(){
                                             </div>
                                             {(canManageRecords||recentInbox.policy.enabled||canApproveDeletion)&&<div className="flex flex-wrap gap-1 border-b border-slate-800 p-2" aria-label="Notification sections"><button type="button" aria-pressed={notificationView==='activity'} onClick={()=>setNotificationView('activity')} className={'rounded-lg px-3 py-2 text-xs '+(notificationView==='activity'?'bg-slate-800 text-white':'text-slate-400')}>Activity ({activityNotificationCount})</button>{canManageRecords&&<button type="button" aria-pressed={notificationView==='manager'} onClick={()=>setNotificationView('manager')} className={'rounded-lg px-3 py-2 text-xs '+(notificationView==='manager'?'bg-slate-800 text-white':'text-slate-400')}>Manager Alerts ({managerAlerts.length})</button>}<button type="button" aria-pressed={notificationView==='deletions'} onClick={()=>setNotificationView('deletions')} className={'rounded-lg px-3 py-2 text-xs '+(notificationView==='deletions'?'bg-slate-800 text-white':'text-slate-400')}>Deletion requests ({recentInbox.count})</button></div>}
                                             {notificationView==='deletions'?<RecentDeletionRequests inbox={recentInbox} account={user} canApprove={canApproveDeletion}/>:canManageRecords && notificationView==='manager' ? <div data-popover-scroll="true" className="max-h-[65dvh] overflow-y-auto"><ManagerAlertsList owner={canManageRecords} alerts={managerAlerts} loaded={managerAlertsLoaded} enabled={savedManagerAlerts.enabled} open={openManagerAlert} resolve={resolveManagerIssue} dismiss={dismissManagerAlert} dismissAll={()=>dismissManagerAlerts(managerAlerts)} busy={managerAlertBusy} error={managerAlertError || (dashboardConnection==='lost' ? 'Connection lost. Warnings use the last synced records.' : '')} /></div> : <div data-popover-scroll="true" className="max-h-80 overflow-y-auto">
+                                                {driverFeedError && <div role="alert" className="p-3 text-xs text-amber-200">Driver alerts could not refresh. <button type="button" className="underline" onClick={()=>{if(arrivals.error)arrivals.retry();if(etas.error)etas.retry();}}>Retry</button></div>}
+                                                {arrivals.rows.map(event=><button key={'arrival:'+event.id} type="button" className="w-full border-b border-slate-800 px-4 py-3 text-left hover:bg-slate-900" onClick={()=>{setReopenedArrival({uid:eventUid,site:event.site,id:event.id});setIsShiftNotificationOpen(false);}}>
+                                                    <span className="block text-xs font-bold text-amber-300">Pending driver arrival</span>
+                                                    <span className="block text-sm">{event.driverName} · {event.routeNumber}</span>
+                                                    <time dateTime={event.arrivedAt} className="block text-xs text-slate-400">{new Date(event.arrivedAt).toLocaleString('en-US',{timeZone:ACTIVE_LOCATION_TIME_ZONE,month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'})}</time>
+                                                </button>)}
                                                 {taskNotifications.map(event => (
                                                     <button key={'task:'+event.id} type="button" onClick={() => { openTaskAssignment(event.taskId); markTaskAlertsRead([event.id]); }} className="w-full border-b border-slate-800 px-4 py-3 text-left hover:bg-slate-900/80 transition-colors cursor-pointer">
                                                         <span className="block text-[10px] font-bold text-rose-300">{event.type === 'assigned' ? 'New assignment' : event.type === 'update-request' ? 'Update requested' : 'Task update'}</span>
@@ -25404,7 +25593,7 @@ function LeadershipAccessPage(){
                                                         <span className="block text-xs text-slate-400 break-words">{event.author}{event.text ? ' · '+event.text : ''}</span>
                                                     </button>
                                                 ))}
-                                                {activityNotificationCount === 0 ? (
+                                                {activityNotificationCount === 0 && !driverFeedError ? (
                                                     <div className="px-4 py-8 text-center text-xs font-bold text-slate-500">
                                                         <div>No new notifications.</div>
                                                     </div>
@@ -25557,6 +25746,11 @@ function LeadershipAccessPage(){
                         </div>
                     </header>
 
+                    {driverPopup && <div hidden={isShiftNotificationOpen}>
+                        <DriverEventPopup key={JSON.stringify([eventUid,driverPopup.site,driverPopup.id])} event={driverPopup} ack={arrivalAck}
+                            zone={ACTIVE_LOCATION_TIME_ZONE} canAcknowledge={canAcknowledgeArrival} fromBell={Boolean(reopened)}
+                            dismiss={()=>{(driverPopup.kind==='arrival'?arrivals:etas).dismiss(driverPopup.id);setReopenedArrival(null);}}/>
+                    </div>}
                     <main style={activeTab === 'metrics' && metricsSubTab !== 'feedback' ? {maxWidth:'92rem'} : undefined} data-task-unread-count={taskNotifications.length} className="dashboard-main-content max-w-7xl mx-auto px-4 py-8">
                         {recentDeletionNotice&&<div role="status" data-dashboard-edit-ignore="true" className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-indigo-700/50 bg-indigo-950/20 p-4 text-sm text-indigo-100"><span>{recentDeletionNotice}</span><button type="button" aria-label="Dismiss deletion message" onClick={()=>setRecentDeletionNotice('')}><X className="h-4 w-4"/></button></div>}
                         <RouteWindowReminderBar items={routeWindowItems} onOpen={openShiftNoteFromNotification} onHide={item=>saveShiftNoteReadState(Array.from(new Set([...shiftReadIdsRef.current,item.id])))}/>
@@ -26127,7 +26321,7 @@ function LeadershipAccessPage(){
                                                                                     {listItems.map(item => <option key={item.id} value={item.name}>{item.name}</option>)}
                                                                                 </select>
                                                                             ) : col.type === 'checkbox' ? (
-                                                                                <input type="checkbox" className="w-4 h-4 rounded border-slate-600 bg-slate-900 cursor-pointer" checked={!!val} onChange={(e) => { const nd = JSON.parse(JSON.stringify(data)); const r = nd.routeTable.find(r => r.id === row.id); if (r) { r[col.key] = e.target.checked; applyLocalRouteTableChange(nd.routeTable); } }} />
+                                                                                <input type="checkbox" className="w-4 h-4 rounded border-slate-600 bg-slate-900 cursor-pointer" checked={!!val} disabled={col.key==='checkedIn' && !val && !!row.driverArrivalRequestId} title={col.key==='checkedIn' && !val && row.driverArrivalRequestId?'Acknowledge the pending arrival in Notifications':undefined} onChange={(e) => { const nd = JSON.parse(JSON.stringify(data)); const r = nd.routeTable.find(r => r.id === row.id); if (r) { r[col.key] = e.target.checked; applyLocalRouteTableChange(nd.routeTable); } }} />
                                                                             ) : col.type === 'custom_uniform' ? (
                                                                                 <div className="flex items-center justify-center gap-2">
                                                                                     <input type="checkbox" className="w-4 h-4 rounded border-slate-600 cursor-pointer shrink-0" checked={!!row.uniform} onChange={(e) => { const nd = JSON.parse(JSON.stringify(data)); const r = nd.routeTable.find(r => r.id === row.id); if (r) { r.uniform = e.target.checked; applyLocalRouteTableChange(nd.routeTable); } }} />
