@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="same-origin"><title>Leadership | Final Mile Operations</title><script>(()=>{try{let mode=localStorage.getItem('fmo_dashboard_theme')||'dark';if(mode==='white'||mode==='soft')mode='steel';document.documentElement.dataset.leadershipTheme=['dark','steel','stone','linen','grey'].includes(mode)?mode:'dark';}catch(_){}})();</script><style>
-    #location-leadership-preview{--lp-bg:light-dark(#f2f5f9,#101821);--lp-surface:light-dark(#ffffff,#192430);--lp-inset:light-dark(#f3f6fb,#111c28);--lp-ink:light-dark(#152235,#edf2f8);--lp-muted:light-dark(#596a7c,#a5b5c7);--lp-line:light-dark(#dce3ec,#344353);--lp-accent:light-dark(#235ecb,#9abaff);--lp-accent-soft:light-dark(#eaf0fd,#253b5a);--lp-attn:light-dark(#825304,#f0c877);--lp-attn-bg:light-dark(#fff5df,#3b3020);--lp-shadow:light-dark(0 5px 18px #15223509,0 5px 18px #00000012);color-scheme:light dark;color:var(--lp-ink);font-family:"Segoe UI",system-ui,sans-serif;font-size:14px;line-height:1.45;position:relative;isolation:isolate}
+    #location-leadership-preview{--lp-bg:light-dark(#f2f5f9,#101821);--lp-surface:light-dark(#ffffff,#192430);--lp-inset:light-dark(#f3f6fb,#111c28);--lp-ink:light-dark(#152235,#edf2f8);--lp-muted:light-dark(#596a7c,#a5b5c7);--lp-line:light-dark(#dce3ec,#344353);--lp-accent:light-dark(#235ecb,#9abaff);--lp-accent-soft:light-dark(#eaf0fd,#253b5a);--lp-attn:light-dark(#825304,#f0c877);--lp-attn-bg:light-dark(#fff5df,#3b3020);--lp-shadow:light-dark(0 5px 18px #15223509,0 5px 18px #00000012);color-scheme:light dark;color:var(--lp-ink);font-family:var(--dashboard-font);font-size:14px;line-height:1.45;position:relative;isolation:isolate}
     #location-leadership-preview *{box-sizing:border-box}
     #location-leadership-preview button,#location-leadership-preview select{font:inherit;color:inherit;cursor:inherit}
     #location-leadership-preview button{cursor:pointer}
@@ -96,7 +96,10 @@ html[data-leadership-theme=steel]{--leadership-page:#c5ced9;background:#c5ced9;c
 html[data-leadership-theme=stone]{--leadership-page:#b59d84;background:#b59d84;color-scheme:light}html[data-leadership-theme=stone] #location-leadership-preview{color-scheme:light;--lp-bg:#d6c9b7;--lp-surface:#d6c9b7;--lp-inset:#d6c9b7;--lp-header:#eee9e1;--lp-ink:#332d27;--lp-muted:#40362c;--lp-line:#ad9679;--lp-accent:#294a66;--lp-accent-soft:#cbbba4;--lp-attn:#694206;--lp-attn-bg:#edddbb;}
 html[data-leadership-theme=linen]{--leadership-page:#39474e;background:#39474e;color-scheme:dark}html[data-leadership-theme=linen] #location-leadership-preview{color-scheme:dark;--lp-bg:#4b5961;--lp-surface:#526169;--lp-inset:#4b5961;--lp-header:#42525a;--lp-ink:#f1f5f7;--lp-muted:#d7e1e5;--lp-line:#788b95;--lp-accent:#c6e8fc;--lp-accent-soft:#60717a;--lp-attn:#ffe0a1;--lp-attn-bg:#624d2b;}
 html[data-leadership-theme=grey]{--leadership-page:#202020;background:#202020;color-scheme:dark}html[data-leadership-theme=grey] #location-leadership-preview{color-scheme:dark;--lp-bg:#262626;--lp-surface:#2b2b2b;--lp-inset:#262626;--lp-header:#252525;--lp-ink:#f2f2f2;--lp-muted:#c2c2c2;--lp-line:#535353;--lp-accent:#a7d9ff;--lp-accent-soft:#363636;--lp-attn:#efc56c;--lp-attn-bg:#4b3b22;--lp-shadow:none;}
-#location-leadership-preview .lp-route-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}#location-leadership-preview .lp-route-summary .lp-network-stat{border:1px solid var(--lp-line);border-radius:16px;padding:20px 22px;background:var(--lp-inset)}#location-leadership-preview .lp-network{grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;background:transparent;border:0;border-radius:0;overflow:visible}#location-leadership-preview .lp-network>.lp-network-stat{border:1px solid var(--lp-line);border-radius:16px}#location-leadership-preview .lp-chrome{background:var(--lp-header,var(--lp-surface))}#location-leadership-preview .lp-metrics{grid-template-columns:repeat(5,minmax(0,1fr))}@media(max-width:1100px){#location-leadership-preview .lp-network{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:1000px){#location-leadership-preview .lp-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:740px){#location-leadership-preview .lp-route-summary .lp-network-stat{padding:16px}#location-leadership-preview .lp-network{grid-template-columns:repeat(2,minmax(0,1fr))}#location-leadership-preview .lp-network>.lp-network-stat:last-child{grid-column:1/-1}#location-leadership-preview .lp-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}#location-leadership-preview .lp-metrics .lp-metric:last-child{grid-column:1/-1}}@media(max-width:360px){#location-leadership-preview .lp-route-summary{grid-template-columns:1fr}}
+#location-leadership-preview .lp-route-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}#location-leadership-preview .lp-route-summary .lp-network-stat{border:1px solid var(--lp-line);border-radius:16px;padding:20px 22px;background:var(--lp-inset)}#location-leadership-preview .lp-network{grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;background:transparent;border:0;border-radius:0;overflow:visible}#location-leadership-preview .lp-network>.lp-network-stat{border:1px solid var(--lp-line);border-radius:16px}#location-leadership-preview .lp-chrome{background:var(--lp-header,var(--lp-surface))}#location-leadership-preview .lp-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}@media(max-width:1100px){#location-leadership-preview .lp-network{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:740px){#location-leadership-preview .lp-route-summary .lp-network-stat{padding:16px}#location-leadership-preview .lp-network{grid-template-columns:repeat(2,minmax(0,1fr))}#location-leadership-preview .lp-network>.lp-network-stat:last-child{grid-column:auto}#location-leadership-preview .lp-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}#location-leadership-preview .lp-metrics .lp-metric:last-child{grid-column:auto}}@media(max-width:360px){#location-leadership-preview .lp-route-summary{grid-template-columns:1fr}}
+#location-leadership-preview .lp-response-track{display:block;width:min(76px,100%);height:4px;overflow:hidden;margin:5px 0;border-radius:3px;background:var(--lp-line)}
+#location-leadership-preview .lp-response-track>span{display:block;height:100%;background:var(--lp-muted);border-radius:inherit}
+
 #location-leadership-preview .lp-surveys{display:grid;gap:18px;min-width:0}
 #location-leadership-preview .lp-survey-heading{flex-wrap:wrap;gap:12px}
 #location-leadership-preview .lp-survey-actions{display:flex;flex-wrap:wrap;gap:8px}
@@ -122,6 +125,14 @@ html[data-leadership-theme=grey]{--leadership-page:#202020;background:#202020;co
  #location-leadership-preview .lp-survey-meta>div:last-child{grid-column:1/-1}
  #location-leadership-preview .lp-survey-review{padding:14px}
 }
+:root { --dashboard-font:ui-sans-serif,system-ui,sans-serif,"Apple Color Emoji","Segoe UI Emoji","Segoe UI Symbol","Noto Color Emoji"; --dashboard-heading-weight:600; }
+
+body, #location-leadership-preview :is(input,textarea,select,button,table) {font-family:var(--dashboard-font);}
+#location-leadership-preview :is(.lp-heading,.lp-toolbar,.lp-city,.lp-detail,.lp-access,.lp-survey-header) :is(h1,h2,h3,h4),
+#location-leadership-preview :is(h1,h2,h3,h4,h5,h6),
+#location-leadership-preview .lp-metric-label,
+#location-leadership-preview .lp-network-stat .lp-label {font-weight:var(--dashboard-heading-weight);letter-spacing:normal;}
+#location-leadership-preview .lp-network-stat .lp-label {font-size:14px;line-height:1.3;}
 </style></head><body><div id="location-leadership-preview">
  <div class="lp-app">
   <header class="lp-chrome">
@@ -179,7 +190,7 @@ html[data-leadership-theme=grey]{--leadership-page:#202020;background:#202020;co
     const names=registry?.enabled===true?registry.names||{}:{austin:registry?.names?.austin||'Pflugerville'};
     return Object.entries(names).filter(([id,name])=>/^[a-z][a-z0-9-]{0,39}$/.test(id)&&typeof name==='string'&&name.trim()&&!registry?.archived?.[id]?.deletedAt).map(([id,name])=>({id,name:name.trim(),zone:zoneFor(id,registry),workspace:id==='austin'?'geodis-recap-v1':id}));
   };
-  const routePresent=r=>r&&typeof r==='object'&&['serviceUnit','route','driver','stops','pcs','cube','mileage','hos'].some(k=>r[k]!==null&&r[k]!==undefined&&String(r[k]).trim()!=='');
+  const routePresent = row => row && typeof row==='object' && ['door','serviceUnit','route','contractor','driver','helper','stops','pcs','cube','mileage','hos'].some(key=>String(row[key] ?? '').trim()!=='');
   function routesFor(records,start,end){
     const expected=days(start,end),reported=expected.filter(date=>Object.hasOwn(records,date)&&Array.isArray(records[date]?.routeTable));
     const rows=reported.flatMap(date=>records[date].routeTable.filter(routePresent));
@@ -233,12 +244,34 @@ html[data-leadership-theme=grey]{--leadership-page:#202020;background:#202020;co
     const reviews=[...unique.values()].filter(review=>{if(review.score===null||review.score>10){invalid++;return false;}return true;}).sort((a,b)=>b.date.localeCompare(a.date));
     return {reviews,duplicates,invalid,reportDays,start,end};
   }
+  function completeStopCount(routes){
+    if(!routes || !routes.expectedDays || routes.reportDays!==routes.expectedDays ||
+       routes.routes===null || routes.stops?.known!==routes.routes)return null;
+    const stops=number(routes.stops?.value);
+    return Number.isSafeInteger(stops)?stops:null;
+  }
+  function surveyResponseFor(metrics,routes){
+    if(!metrics)return null;
+    const stops=completeStopCount(routes),count=number(metrics.surveyCnt);
+    const rate=Number.isSafeInteger(count)&&stops>0?100*count/stops:null;
+    return {start:metrics.start,through:metrics.through,count,stops,rate};
+  }
+  function companySurveyResponse(reports,period){
+    const entries=reports.filter(r=>!r.error).map(r=>r[period]?.surveyResponse).filter(r=>r&&Number.isSafeInteger(r.count));
+    const latest=entries.reduce((last,row)=>!last||row.through>last.through?row:last,null);
+    const included=entries.filter(r=>r.start===latest.start && r.through===latest.through && r.rate!==null);
+    const count=included.reduce((sum,r)=>sum+r.count,0),stops=included.reduce((sum,r)=>sum+r.stops,0);
+    return {through:latest?.through??null,count:included.length?count:null,stops:included.length?stops:null,
+      rate:stops>0?100*count/stops:null,reporting:included.length};
+  }
   function locationReport(location,records,now,asOf){
     const localToday=dateInZone(now,location.zone),today=asOf&&asOf<localToday?asOf:localToday,b=bounds(today);
     const period=(range,scope)=>{
       const current=routesFor(records,range.start,range.end),previous=routesFor(records,range.previousStart,range.previousEnd);
       const comparable=current.reportDays===current.expectedDays&&previous.reportDays===previous.expectedDays&&!range.previousShorter;
-      return {...range,...current,previousRoutes:previous.routes,comparable,change:comparable&&previous.routes>0?(current.routes-previous.routes)/previous.routes*100:null,metrics:metricsFor(records,scope,range.start,range.end),feedback:feedbackFor(records,range.start,range.end)};
+      const metrics=metricsFor(records,scope,range.start,range.end);
+      const surveyResponse=metrics?surveyResponseFor(metrics,routesFor(records,metrics.start,metrics.through)):null;
+      return {...range,...current,previousRoutes:previous.routes,comparable,change:comparable&&previous.routes>0?(current.routes-previous.routes)/previous.routes*100:null,metrics,surveyResponse,feedback:feedbackFor(records,range.start,range.end)};
     };
     return {id:location.id,name:location.name,zone:location.zone,today,week:period(b.week,'wtd'),month:period(b.month,'mtd')};
   }
@@ -259,9 +292,9 @@ html[data-leadership-theme=grey]{--leadership-page:#202020;background:#202020;co
     const surveyAverage=surveyCount>0&&completeAverages?surveyReports.reduce((sum,r)=>sum+r[period].metrics.surveyCnt*(r[period].metrics.surveyAvg||0),0)/surveyCount:null;
     const surveyDatesDiffer=new Set(surveyReports.map(r=>r[period].metrics.through)).size>1;
     const total=key=>{const items=good.map(r=>r[key]);const known=items.filter(r=>r.routes!==null);return {routes:known.length?known.reduce((s,r)=>s+r.routes,0):null,locations:known.length,complete:good.length===reports.length&&known.length===reports.length&&items.every(r=>r.reportDays===r.expectedDays)};};
-    return {week:total('week'),month:total('month'),surveyCount,surveyAverage,surveyCountReporting:surveyReports.length,surveyDatesDiffer,companyRates:{onTime:averageLocationRate(reports,period,'onTime'),completion:averageLocationRate(reports,period,'completion'),exchange:averageLocationRate(reports,period,'exchange')},locations:reports.length,reporting:withRoutes.length,metricsReporting:withMetrics.length,onTimeReporting:withMetrics.filter(r=>r[period].metrics.onTime!==null).length,onTimeTarget:withMetrics.filter(r=>r[period].metrics.onTime!==null&&r[period].metrics.onTime>=97.5).length,completionReporting:withMetrics.filter(r=>r[period].metrics.completion!==null).length,completionTarget:withMetrics.filter(r=>r[period].metrics.completion!==null&&r[period].metrics.completion>=98.05).length,exchangeReporting:withMetrics.filter(r=>r[period].metrics.exchange!=null).length,exchangeTarget:withMetrics.filter(r=>r[period].metrics.exchange!=null&&r[period].metrics.exchange<=1.7).length};
+    return {week:total('week'),month:total('month'),surveyCount,surveyAverage,surveyResponse:companySurveyResponse(reports,period),surveyCountReporting:surveyReports.length,surveyDatesDiffer,companyRates:{onTime:averageLocationRate(reports,period,'onTime'),completion:averageLocationRate(reports,period,'completion'),exchange:averageLocationRate(reports,period,'exchange')},locations:reports.length,reporting:withRoutes.length,metricsReporting:withMetrics.length,onTimeReporting:withMetrics.filter(r=>r[period].metrics.onTime!==null).length,onTimeTarget:withMetrics.filter(r=>r[period].metrics.onTime!==null&&r[period].metrics.onTime>=97.5).length,completionReporting:withMetrics.filter(r=>r[period].metrics.completion!==null).length,completionTarget:withMetrics.filter(r=>r[period].metrics.completion!==null&&r[period].metrics.completion>=98.05).length,exchangeReporting:withMetrics.filter(r=>r[period].metrics.exchange!=null).length,exchangeTarget:withMetrics.filter(r=>r[period].metrics.exchange!=null&&r[period].metrics.exchange<=1.7).length};
   }
-  return {validDate,addDays,days,monday,number,hos,dateInZone,zoneFor,bounds,locations,routePresent,routesFor,metricsFor,feedbackDate,feedbackFor,locationReport,averageLocationRate,network};
+  return {validDate,addDays,days,monday,number,hos,dateInZone,zoneFor,bounds,locations,routePresent,routesFor,completeStopCount,surveyResponseFor,metricsFor,feedbackDate,feedbackFor,locationReport,averageLocationRate,network};
 });
 </script><script>/* Browser-local exports of the exact selected read-only Feedback records. */
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.LeadershipSurveyExport=factory();})(typeof globalThis!=='undefined'?globalThis:this,()=>{
@@ -309,7 +342,7 @@ html[data-leadership-theme=grey]{--leadership-page:#202020;background:#202020;co
  return {headers,values,csv,xlsx};
 });
 </script><script type="module">import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
-import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut,sendPasswordResetEmail} from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+import {getAuth,beforeAuthStateChanged,onAuthStateChanged,signInWithEmailAndPassword,signOut,sendPasswordResetEmail} from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
 import {getFirestore,doc,getDocFromServer,getDocsFromServer,collection,query,where,documentId} from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
 import {getFunctions,httpsCallable} from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-functions.js';
 const firebaseConfig={
@@ -340,9 +373,9 @@ function applyTheme(account=auth.currentUser){
 window.addEventListener('storage',event=>{if(event.key==='fmo_dashboard_theme'||event.key==='fmo_dashboard_theme_'+auth.currentUser?.uid||event.key===null)applyTheme();});
 let user=null,response=null,period='week',layout='cards',selected='',sortKey='name',sortDirection=1,generation=0,accessSession=0,refreshTimer=null,busy=false,surveyLocation='all',surveyScore=8;
 const status=(message,error=false)=>{$('status').hidden=!message;$('status').textContent=message;$('status').dataset.error=String(error);};
-async function readOwnerOverview(account,asOf){
+async function readOwnerOverview(account,asOf,isCurrent){
  const registry=(await getDocFromServer(doc(db,'dashboardLocations','registry'))).data()||{},now=new Date(),sites=C.locations(registry),reports=[];
- for(let i=0;i<sites.length;i+=4){reports.push(...await Promise.all(sites.slice(i,i+4).map(async site=>{
+ for(let i=0;i<sites.length;i+=4){if(!isCurrent())throw new Error('Account changed');reports.push(...await Promise.all(sites.slice(i,i+4).map(async site=>{
   const localToday=C.dateInZone(now,site.zone),through=asOf&&asOf<localToday?asOf:localToday,b=C.bounds(through);
   try{const result=await getDocsFromServer(query(collection(db,'artifacts',site.workspace,'public','data','dailyRecaps'),where(documentId(),'>=',b.queryStart),where(documentId(),'<=',b.today)));
    if(auth.currentUser?.uid!==account.uid)throw new Error('Account changed');
@@ -351,12 +384,43 @@ async function readOwnerOverview(account,asOf){
  })));}
  return {generatedAt:now.toISOString(),role:'owner',reports};
 }
+async function readViewerOverview(asOf,isCurrent){
+ const overview=(await callOverview({asOf:asOf||null})).data;
+ // Older services return route totals through the dashboard date. Request the survey cutoff once per distinct date.
+ const dates=new Map();
+ for(const site of overview.reports){
+  if(site.error)continue;
+  for(const period of ['week','month']){
+   const p=site[period],m=p?.metrics;
+   if(!m||Object.hasOwn(p,'surveyResponse'))continue;
+   p.surveyResponse=C.surveyResponseFor(m,null);
+   if(!dates.has(m.through))dates.set(m.through,[]);
+   dates.get(m.through).push({id:site.id,period,p});
+  }
+ }
+ for(const [through,needs] of dates){
+  if(!isCurrent())break;
+  let snapshot;
+  try{snapshot=(await callOverview({asOf:through})).data;}
+  catch(error){
+   if(!['functions/unavailable','functions/deadline-exceeded','functions/internal'].includes(error.code))throw error;
+   continue;
+  }
+  const bySite=new Map(snapshot.reports.filter(r=>!r.error).map(r=>[r.id,r]));
+  for(const {id,period,p} of needs){
+   const scope=bySite.get(id)?.[period];
+   if(scope?.start===p.metrics.start&&scope.end===through)p.surveyResponse=C.surveyResponseFor(p.metrics,scope);
+  }
+ }
+ return overview;
+}
 async function load(){
- if(!user)return;const token=++generation,account=user;busy=true;$('refresh').disabled=true;status('Loading saved location reports…');
+ if(!user || user!==auth.currentUser)return;const token=++generation,account=user;busy=true;$('refresh').disabled=true;status('Loading saved location reports…');
  // Clear old data before a reporting-date change or refresh. A failed read must never masquerade as a fresh report.
  response=null;$('content').hidden=true;$('survey-reviews').textContent='';$('survey-summary').textContent='';clearSurveyExport();
  try{const asOf=$('date').value;if(asOf&&!C.validDate(asOf))throw new Error('Choose a valid reporting date.');
-  const next=owner(account)?await readOwnerOverview(account,asOf):(await callOverview({asOf:asOf||null})).data;
+  const isCurrent=()=>token===generation && auth.currentUser===account;
+  const next=owner(account)?await readOwnerOverview(account,asOf,isCurrent):await readViewerOverview(asOf,isCurrent);
   if(token!==generation||auth.currentUser?.uid!==account.uid)return;
   response=next;if(!response.reports.some(r=>r.id===selected))selected=response.reports.find(r=>!r.error)?.id||'';
   status(next.reports.length?'':'No active locations are configured.');$('content').hidden=false;render();
@@ -373,6 +437,19 @@ function errorMessage(error){
 }
 const cell=(label,value,note='')=>`<div class="lp-metric"><span class="lp-metric-label">${esc(label)}</span><strong>${esc(value)}</strong>${note?`<small>${esc(note)}</small>`:''}</div>`;
 function reportNote(p){const m=p.metrics;if(!m)return 'Metrics not reported for this period';return `${date(m.start)}–${date(m.through)} · Report ${date(m.reportDate)}${m.stale?' · Update needed':''}${!m.fromTotalRow?' · Some totals unavailable':''}`;}
+function displayedStops(p){
+ return p.metrics?p.surveyResponse?.stops??null:C.completeStopCount(p);
+}
+function responseCell(p){
+ const r=p.surveyResponse,stops=displayedStops(p);
+ let note;
+ if(!p.metrics)note=number(stops)+' stops · Survey report unavailable';
+ else if(r?.stops==null)note='Complete stop count unavailable';
+ else if(r.count==null)note=number(stops)+' stops · Survey count unavailable';
+ else note=number(r.count)+' surveys / '+number(stops)+' stops';
+ const bar=r?.rate==null?'':'<span class="lp-response-track" aria-hidden="true"><span style="width:'+Math.min(100,r.rate)+'%"></span></span>';
+ return '<div class="lp-metric lp-response"><span class="lp-metric-label">Response Rate</span><strong>'+pct(r?.rate)+'</strong>'+bar+'<small>'+esc(note)+'</small></div>';
+}
 function render(){
  if(!response)return;const n=C.network(response.reports,period),title=period==='week'?'Week to date':'Month to date';
  const tile=(label,value,note,volume=false,detail='')=>`<div class="lp-network-stat ${volume?'lp-volume':''}"><div class="lp-label">${esc(label)}</div><div class="lp-number">${esc(value)}</div><div class="lp-small">${esc(note)}</div>${detail?`<div class="lp-small" style="margin-top:5px">${esc(detail)}</div>`:''}</div>`;
@@ -384,7 +461,10 @@ function render(){
   return rate.reporting?`Equal average of ${rate.reporting} reporting locations${rate.datesDiffer?' · Report dates differ':''}`:'No location figures reported';
  };
  const targetNote=(met,reported,goal)=>reported?`${met} of ${reported} locations meet ${goal} target`:'';
- $('network').innerHTML=tile('Combined Survey Count',number(n.surveyCount),surveyCoverage)+tile('Combined Survey Average',n.surveyAverage===null?'—':n.surveyAverage.toFixed(2),surveyAverageNote)+tile('On-Time Delivery',pct(n.companyRates.onTime.value),rateNote('onTime'),false,targetNote(n.onTimeTarget,n.onTimeReporting,'97.50% or higher'))+tile('Completion Rate',pct(n.companyRates.completion.value),rateNote('completion'),false,targetNote(n.completionTarget,n.completionReporting,'98.05% or higher'))+tile('Exchange Rate',pct(n.companyRates.exchange.value),rateNote('exchange'),false,targetNote(n.exchangeTarget,n.exchangeReporting,'1.70% or lower'));
+ const combined=n.surveyResponse;
+ const responseNote=combined.reporting?number(combined.count)+' surveys / '+number(combined.stops)+' stops':'No matched survey and stop totals';
+ const responseCoverage=combined.reporting+' of '+n.locations+' locations included'+(combined.through?' · Through '+date(combined.through):'');
+ $('network').innerHTML=tile('Combined Survey Count',number(n.surveyCount),surveyCoverage)+tile('Survey Response Rate',pct(combined.rate),responseNote,false,responseCoverage)+tile('Combined Survey Average',n.surveyAverage===null?'—':n.surveyAverage.toFixed(2),surveyAverageNote)+tile('On-Time Delivery',pct(n.companyRates.onTime.value),rateNote('onTime'),false,targetNote(n.onTimeTarget,n.onTimeReporting,'97.50% or higher'))+tile('Completion Rate',pct(n.companyRates.completion.value),rateNote('completion'),false,targetNote(n.completionTarget,n.completionReporting,'98.05% or higher'))+tile('Exchange Rate',pct(n.companyRates.exchange.value),rateNote('exchange'),false,targetNote(n.exchangeTarget,n.exchangeReporting,'1.70% or lower'));
  $('asof').textContent=`${title} · ${n.reporting} of ${n.locations} locations with route reports · ${n.metricsReporting} with metrics`;
  $('updated').textContent='Loaded '+new Date(response.generatedAt).toLocaleString('en-US');
  document.querySelectorAll('[data-period]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.period===period)));
@@ -394,12 +474,12 @@ function render(){
  $('cards').innerHTML=reports.map(r=>{
   if(r.error)return `<article class="lp-location"><div class="lp-location-top"><h3>${esc(r.name)}</h3></div><p class="lp-error">${esc(r.error)}</p></article>`;
   const p=r[period],m=p.metrics;
-  return `<article class="lp-location" data-selected="${r.id===selected}"><div class="lp-location-top"><div class="lp-city"><span class="lp-code">${esc(r.name.slice(0,3).toUpperCase())}</span><div><h3>${esc(r.name)}</h3><p class="lp-coverage">${esc(r.zone.replace('America/','').replace(/_/g,' '))} · ${p.reportDays}/${p.expectedDays} days with route tables</p></div></div><button class="lp-detail-button" data-detail="${esc(r.id)}" aria-label="Details for ${esc(r.name)}">Details ↗</button></div><div class="lp-route-pair"><div class="lp-route-cell"><strong>${number(r.week.routes)}</strong><span>routes this week</span></div><div class="lp-route-cell"><strong>${number(r.month.routes)}</strong><span>routes this month</span></div></div><div class="lp-metrics">${cell('Survey Count',number(m?.surveyCnt))}${cell('Survey Average',m?.surveyAvg==null?'—':Number(m.surveyAvg).toFixed(2))}${cell('On-time',pct(m?.onTime))}${cell('Completion',pct(m?.completion))}${cell('Exchange % ($)',pct(m?.exchange))}</div><div class="lp-location-foot"><span>${esc(reportNote(p))}</span><span class="lp-change">${p.change===null?(p.previousShorter?'Prior month has fewer days':'Change unavailable'):(p.change>=0?'+':'')+p.change.toFixed(1)+'% routes vs prior period'}</span></div></article>`;
+  return `<article class="lp-location" data-selected="${r.id===selected}"><div class="lp-location-top"><div class="lp-city"><span class="lp-code">${esc(r.name.slice(0,3).toUpperCase())}</span><div><h3>${esc(r.name)}</h3><p class="lp-coverage">${esc(r.zone.replace('America/','').replace(/_/g,' '))} · ${p.reportDays}/${p.expectedDays} days with route tables</p></div></div><button class="lp-detail-button" data-detail="${esc(r.id)}" aria-label="Details for ${esc(r.name)}">Details ↗</button></div><div class="lp-route-pair"><div class="lp-route-cell"><strong>${number(r.week.routes)}</strong><span>routes this week</span></div><div class="lp-route-cell"><strong>${number(r.month.routes)}</strong><span>routes this month</span></div></div><div class="lp-metrics">${cell('Survey Count',number(m?.surveyCnt))}${responseCell(p)}${cell('Survey Average',m?.surveyAvg==null?'—':Number(m.surveyAvg).toFixed(2))}${cell('On-time',pct(m?.onTime))}${cell('Completion',pct(m?.completion))}${cell('Exchange % ($)',pct(m?.exchange))}</div><div class="lp-location-foot"><span>${esc(reportNote(p))}</span><span class="lp-change">${p.change===null?(p.previousShorter?'Prior month has fewer days':'Change unavailable'):(p.change>=0?'+':'')+p.change.toFixed(1)+'% routes vs prior period'}</span></div></article>`;
  }).join('');
- const columns=[['name','Location'],['routes','Routes'],['surveyCnt','Survey Count'],['surveyAvg','Survey Average'],['onTime','On-time'],['completion','Completion'],['exchange','Exchange % ($)'],['coverage','Coverage']];
- const value=(r,k)=>r.error?null:k==='name'?r.name:k==='routes'?r[period].routes:k==='coverage'?r[period].reportDays/r[period].expectedDays:r[period].metrics?.[k]??null;
+ const columns=[['name','Location'],['routes','Routes'],['stops','Stops'],['surveyCnt','Survey Count'],['responseRate','Response Rate'],['surveyAvg','Survey Average'],['onTime','On-time'],['completion','Completion'],['exchange','Exchange % ($)'],['coverage','Coverage']];
+ const value=(r,k)=>r.error?null:k==='name'?r.name:k==='routes'?r[period].routes:k==='stops'?displayedStops(r[period]):k==='responseRate'?r[period].surveyResponse?.rate??null:k==='coverage'?r[period].reportDays/r[period].expectedDays:r[period].metrics?.[k]??null;
  const sorted=reports.slice().sort((a,b)=>{const x=value(a,sortKey),y=value(b,sortKey);if(x===null)return y===null?0:1;if(y===null)return -1;return (typeof x==='string'?x.localeCompare(y):x-y)*sortDirection;});
- $('compare').innerHTML=`<table class="lp-compare"><caption class="sr-only">${title} location comparison</caption><thead><tr>${columns.map(([key,label])=>`<th scope="col" aria-sort="${sortKey===key?(sortDirection===1?'ascending':'descending'):'none'}"><button data-sort="${key}">${esc(label)} ${sortKey===key?(sortDirection===1?'↑':'↓'):''}</button></th>`).join('')}</tr></thead><tbody>${sorted.map(r=>`<tr data-selected="${r.id===selected}"><th scope="row"><button class="lp-row-location" data-detail="${esc(r.id)}">${esc(r.name)}</button></th>${r.error?'<td colspan="7">Could not load</td>':`<td>${number(r[period].routes)}</td><td>${number(r[period].metrics?.surveyCnt)}</td><td>${r[period].metrics?.surveyAvg==null?'—':Number(r[period].metrics.surveyAvg).toFixed(2)}</td><td>${pct(r[period].metrics?.onTime)}</td><td>${pct(r[period].metrics?.completion)}</td><td>${pct(r[period].metrics?.exchange)}</td><td>${r[period].reportDays}/${r[period].expectedDays} days</td>`}</tr>`).join('')}</tbody></table>`;
+ $('compare').innerHTML=`<table class="lp-compare"><caption class="sr-only">${title} location comparison</caption><thead><tr>${columns.map(([key,label])=>`<th scope="col" aria-sort="${sortKey===key?(sortDirection===1?'ascending':'descending'):'none'}"><button data-sort="${key}">${esc(label)} ${sortKey===key?(sortDirection===1?'↑':'↓'):''}</button></th>`).join('')}</tr></thead><tbody>${sorted.map(r=>`<tr data-selected="${r.id===selected}"><th scope="row"><button class="lp-row-location" data-detail="${esc(r.id)}">${esc(r.name)}</button></th>${r.error?'<td colspan="${columns.length-1}">Could not load</td>':`<td>${number(r[period].routes)}</td><td title="${r[period].metrics?'Survey period through '+date(r[period].metrics.through):'Scheduled stops for the selected period'}">${number(displayedStops(r[period]))}</td><td>${number(r[period].metrics?.surveyCnt)}</td><td>${pct(r[period].surveyResponse?.rate)}</td><td>${r[period].metrics?.surveyAvg==null?'—':Number(r[period].metrics.surveyAvg).toFixed(2)}</td><td>${pct(r[period].metrics?.onTime)}</td><td>${pct(r[period].metrics?.completion)}</td><td>${pct(r[period].metrics?.exchange)}</td><td>${r[period].reportDays}/${r[period].expectedDays} days</td>`}</tr>`).join('')}</tbody></table>`;
  const attention=reports.filter(r=>!r.error&&r[period].metrics?.onTime!==null&&r[period].metrics?.onTime!==undefined&&r[period].metrics.onTime<97.5);
  $('focus').hidden=!attention.length;$('focus').textContent=attention.length?'Focus on service: '+attention.map(r=>r.name+' '+pct(r[period].metrics.onTime)).join(' · ')+' on-time.':'';
  renderSurveys();renderDetail();
@@ -460,11 +540,26 @@ $('survey-csv').addEventListener('click',()=>exportSurveys('csv'));
 $('login-form').addEventListener('submit',async event=>{event.preventDefault();const button=event.target.querySelector('[type=submit]');button.disabled=true;try{const form=new FormData(event.target);await signInWithEmailAndPassword(auth,String(form.get('email')).trim(),String(form.get('password')));event.target.reset();}catch(error){status(errorMessage(error),true);}finally{button.disabled=false;}});
 $('reset').addEventListener('click',async()=>{const email=$('login-form').elements.email.value.trim();if(!email){status('Enter your email first.',true);return;}try{await sendPasswordResetEmail(auth,email);status('If this sign-in exists, a reset email will arrive shortly.');}catch(error){status(errorMessage(error),true);}});
 $('signout').addEventListener('click',()=>signOut(auth).catch(error=>status(errorMessage(error),true)));
+function clearLeadershipSession(){
+ ++generation;++accessSession;clearInterval(refreshTimer);busy=false;response=null;user=null;selected='';surveyLocation='all';surveyScore=8;layout='cards';
+ for(const id of ['content','login','settings','refresh','signout','detail','survey-warning'])$(id).hidden=true;
+ for(const id of ['route-summary','network','asof','focus','cards','compare','detail','updated','survey-location','survey-reviews','survey-summary','survey-warning'])$(id).textContent='';
+ $('name').textContent='Secure access';$('role').textContent='';$('date').value='';$('login-form').reset();clearSurveyExport();status('Checking your sign-in…');
+}
+beforeAuthStateChanged(auth,next=>{if(next?.uid!==auth.currentUser?.uid)clearLeadershipSession();},()=>location.reload());
 onAuthStateChanged(auth,account=>{
- const settingsGeneration=++accessSession;generation++;clearInterval(refreshTimer);response=null;user=account;selected='';surveyLocation='all';surveyScore=8;layout='cards';$('content').hidden=true;$('survey-reviews').textContent='';$('survey-summary').textContent='';$('survey-warning').textContent='';$('survey-warning').hidden=true;clearSurveyExport();
+ if(account!==auth.currentUser)return;
+ clearLeadershipSession();
+ const settingsGeneration=accessSession;
+ const portalRole=account?.uid.startsWith('drv_')?(account.uid.startsWith('drv_ctr_')?'contractor':'driver'):null;
+ if (portalRole) {
+  $('signout').hidden=false;status('Open the Final Mile Operations Android app and use your '+portalRole+' sign-in.');return;
+ }
+ user=account;
  $('login').hidden=Boolean(account);$('signout').hidden=!account;$('refresh').hidden=!account;$('settings').hidden=!owner(account);$('name').textContent=account?.displayName||account?.email||'Secure access';$('role').textContent=owner(account)?'Owner':'Read only';
  applyTheme(account);
  if(account){if(!owner(account))callAccess({action:'capabilities'}).then(result=>{if(accessSession===settingsGeneration&&auth.currentUser?.uid===account.uid)$('settings').hidden=result.data?.canManageAccess!==true;}).catch(()=>{});load();refreshTimer=setInterval(()=>{if(document.visibilityState==='visible'&&!busy)load();},300000);}else status('Sign in to view location performance.');
 });
-window.addEventListener('beforeunload',()=>clearInterval(refreshTimer));
+window.addEventListener('pagehide',clearLeadershipSession);
+window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
 </script></body></html>

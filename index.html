@@ -8624,6 +8624,39 @@ html[data-screenshot-theme="dark"] .metrics-response-table { --metrics-rule: #45
 .metrics-response-table .response-track { width: 92%; justify-self: end; display: block; height: 4px; border-radius: 3px; overflow: hidden; background: var(--response-track, rgb(255 255 255 / 15%)); }
 .response-fill { display: block; height: 100%; border-radius: inherit; background: var(--response-fill); }
 .response-value { display: block; min-width: 6.5ch; text-align: right; line-height: 1.15; }
+.fold-metrics { display:none; }
+.fold-column-short {display:none;}
+@media screen and (min-width:600px) and (max-width:950px) {
+    [data-fold-table="true"]:not([data-screenshot-surface]) #metrics-period-table {min-width:0;}
+    #root [data-fold-table="true"]:not([data-screenshot-surface]) #metrics-period-table :is(th,td) {padding:7px 4px!important;letter-spacing:normal;}
+    [data-fold-table="true"]:not([data-screenshot-surface]) #metrics-period-table th:nth-child(5) {min-width:0;width:auto;}
+    [data-fold-table="true"]:not([data-screenshot-surface]) .response-meter {min-width:4.6rem;gap:3px;grid-template-columns:minmax(.7rem,1fr) 6.5ch;}
+    [data-fold-table="true"]:not([data-screenshot-surface]) .fold-column-long {display:none;}
+    [data-fold-table="true"]:not([data-screenshot-surface]) .fold-column-short {display:inline;}
+}
+@media screen and (max-width:599px) {
+    .fold-metrics { display:block; color:var(--fmo-theme-ink, #e2e8f0); font-variant-numeric:tabular-nums; }
+    :not([data-screenshot-surface]) > .fold-metrics + .metrics-table-scroll { display:none; }
+    .fold-metrics summary, .fold-metrics .fold-metrics-head, .fold-metrics .fold-metrics-total {
+        display:grid; grid-template-columns:minmax(0,1fr) 3.2rem 6.3rem .7rem;
+        align-items:center; column-gap:6px; padding:10px 12px;
+    }
+    .fold-metrics summary { min-height:46px; font-size:14px; font-weight:600; cursor:pointer; list-style:none; }
+    .fold-metrics summary::-webkit-details-marker { display:none; }
+    .fold-metrics summary::after {content:'+'; color:var(--fmo-theme-muted,#bcc4cc);}
+    .fold-metrics details[open] summary::after {content:'−';}
+    .fold-metrics .fold-metrics-head {font-size:11px; color:var(--fmo-theme-muted,#bcc4cc);}
+    .fold-metrics details, .fold-metrics .fold-metrics-total {border-top:1px solid var(--fmo-theme-line,#475569);}
+    .fold-metrics .fold-metrics-number {text-align:right;}
+    .fold-metrics .fold-metrics-name {min-width:0; overflow-wrap:anywhere;}
+    .fold-metrics .response-meter {display:grid; grid-template-columns:minmax(0,1fr) auto; gap:5px; align-items:center; font-size:12px;}
+    .fold-metrics .response-track {height:4px; border-radius:4px; background:var(--fmo-theme-line,#475569);}
+    .fold-metrics .response-value {min-width:0;}
+    .fold-metrics dl {display:grid; grid-template-columns:repeat(auto-fit,minmax(6.9rem,1fr)); gap:8px; padding:4px 12px 12px;}
+    .fold-metrics dt,.fold-metrics small {display:block;font-size:12px;color:var(--fmo-theme-muted,#bcc4cc);}
+    .fold-metrics dd {font-weight:600; margin:0; width:fit-content; padding:2px 5px; border-radius:4px;}
+    .fold-metrics .fold-metrics-total {font-size:13px;font-weight:600;}
+}
 </style>
 <style id="dashboard-typography">
 :root { --dashboard-font:ui-sans-serif,system-ui,sans-serif,"Apple Color Emoji","Segoe UI Emoji","Segoe UI Symbol","Noto Color Emoji"; --dashboard-heading-weight:600; }
@@ -8729,9 +8762,9 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
     <script type="text/babel" data-type="module">
         import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
         import { createRoot } from 'react-dom/client';
-        import { createPortal } from 'react-dom';
+        import { createPortal, flushSync } from 'react-dom';
         import { initializeApp, deleteApp } from 'firebase/app';
-        import { getAuth, initializeAuth, updateProfile, inMemoryPersistence, validatePassword, createUserWithEmailAndPassword, sendPasswordResetEmail, EmailAuthProvider, reauthenticateWithCredential, updatePassword, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+        import { getAuth, initializeAuth, updateProfile, inMemoryPersistence, validatePassword, createUserWithEmailAndPassword, sendPasswordResetEmail, EmailAuthProvider, reauthenticateWithCredential, updatePassword, beforeAuthStateChanged, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
         import { getFirestore, doc, setDoc as firebaseSetDoc, getDoc, getDocFromServer, getDocs, onSnapshot, collection, query, where, orderBy, limit, deleteDoc as firebaseDeleteDoc, runTransaction as firebaseRunTransaction, arrayUnion, serverTimestamp } from 'firebase/firestore';
         import { 
             Truck, Package, Clock, CheckCircle2, AlertCircle, Navigation, ShieldCheck, Shield, 
@@ -8922,10 +8955,10 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
             }
             return compare(left.name, right.name) || compare(left.id, right.id);
         });
-        const MasterContractorSelect = ({ value = '', contractors = [], onChange, label = 'Contractor', className = '' }) => (
+        const MasterContractorSelect = ({ value = '', contractors = [], onChange, disabled=false, label = 'Contractor', className = '' }) => (
             <label className="block min-w-0">
                 <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Contractor</span>
-                <select aria-label={label} value={value} onChange={event => onChange(event.target.value)} className={`w-full min-w-0 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:ring-1 focus:ring-indigo-500 outline-none [color-scheme:dark] ${className}`}>
+                <select aria-label={label} disabled={disabled} value={value} onChange={event => onChange(event.target.value)} className={`w-full min-w-0 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:ring-1 focus:ring-indigo-500 outline-none [color-scheme:dark] ${className}`}>
                     <option value="">Not assigned</option>
                     {value && !contractors.some(item => String(item.id) === String(value)) && <option value={value}>Contractor no longer listed</option>}
                     {contractors.map(item => <option key={item.id} value={String(item.id)}>{item.name}</option>)}
@@ -9729,11 +9762,15 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
                 if (field === 'surveyCnt') nextValue = Math.trunc(nextValue);
             }
             const edited={...rows[index],[field]:nextValue};
+            if(tab==='feedback' && ['firstName','lastName','orderNum','date'].includes(field) && nextValue!==rows[index][field]){
+                delete edited.driverRosterId;delete edited.metricRosterId;delete edited.rosterId;delete edited.metricNameConfirmed;
+            }
             if (field === 'exchange') {
                 if (nextValue === null) edited.exchangeUnavailable = true;
                 else delete edited.exchangeUnavailable;
             }
             if (tab!=='feedback' && ['firstName','lastName'].includes(field) && nextValue!==rows[index][field]) {
+                delete edited.driverRosterId;delete edited.metricRosterId;delete edited.rosterId;
                 edited.metricReportName=rows[index].metricReportName || metricsPersonName(rows[index]);
                 edited.metricNameConfirmed=true;
             }
@@ -9821,6 +9858,7 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
             const parse = table => {
                 const start=header(table.rows);if(start<0)return null;
                 const driverKeyColumn=table.rows[start].findIndex(value=>norm(value)==='driverkey');
+                if (table.rows[start].filter(value=>norm(value)==='driverkey').length>1) throw new Error('The DriverKey column appears more than once.');
                 const map=columns(table.rows[start]),missing=Object.keys(map).filter(key=>map[key]<0);
                 if(missing.length)throw new Error(`The sheet is missing these columns: ${missing.map(key=>({firstName:'First Name',lastName:'Last Name',surveyCnt:'Survey Count',surveyAvg:'Survey Average',onTime:'On-Time %',completion:'Completion %',exchange:'Exchange %'}[key])).join(', ')}.`);
                 for(const [key,names]of Object.entries(aliases))if(table.rows[start].filter(value=>names.includes(norm(value))).length!==1)throw new Error(`The ${key} column appears more than once. Choose a report with one set of metric columns.`);
@@ -9856,63 +9894,109 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
                 const matching=reports.filter(item=>word.test(item.name));
                 return matching.length===1?matching[0]:reports.length===1?reports[0]:null;
             };
-            const mergeRows = (existing, incoming, people, reportOrder = false) => {
-                const prepare = row => people ? people.format(row) : row;
-                const merged = existing.slice(), byName = new Map(), byId = new Map(), seen = new Set(), touched = new Set();
-                const updated = [];
-                const keyOf = row => normalizeContactNameKey(metricsPersonName(prepare(row)));
+            const parsePaste = value => {
+                const lines=value.split(/\r?\n/).map(line=>line.split('\t').map(text));
+                const start=header(lines), headings=start>=0 ? lines[start] : null;
+                const named=headings && columns(headings);
+                if (headings && (Object.values(named).includes(-1) || Object.values(aliases).some(names=>headings.filter(v=>names.includes(norm(v))).length!==1)))
+                    throw new Error('Paste one complete set of metric column headers.');
+                if (headings && headings.filter(v=>norm(v)==='driverkey').length>1) throw new Error('The DriverKey column appears more than once.');
+                const rows=[];let totals=null;
+                for (let i=start+1;i<lines.length;i++) {
+                    const cells=lines[i];
+                    if (!cells.some(Boolean) || cells.some(v=>/^minimum\s+target/i.test(v))) continue;
+                    // Excel can copy a trailing empty column. A numeric count in column three
+                    // belongs to a seven-column name-first report, not to a last name.
+                    if (!headings && cells.length===8 && !cells[7] && /^\d[\d,]*$/.test(cells[2])) cells.pop();
+                    const offset=headings ? 0 : cells.length===8 ? 1 : 0;
+                    const map=named || Object.fromEntries(['firstName','lastName',...fields].map((field,j)=>[field,j+offset]));
+                    if ((!named && ![7,8].includes(cells.length)) || Math.max(...Object.values(map))>=cells.length)
+                        throw new Error('Row '+(i+1)+' is incomplete. Paste both name columns and all five metrics.');
+                    const idColumn=headings ? headings.findIndex(v=>norm(v)==='driverkey') : offset ? 0 : -1;
+                    const firstName=cells[map.firstName],lastName=cells[map.lastName],driverKey=cells[idColumn];
+                    const total=[firstName,lastName,driverKey].some(v=>/^(?:grand\s+)?total$/i.test(v)) || (!firstName&&!lastName&&!driverKey);
+                    const metrics=Object.fromEntries(fields.map(field=>[field,numeric(cells[map[field]],null,field,cellName(i,map[field]))]));
+                    if (total) {
+                        if (totals) throw new Error('More than one Total row was found. Paste one report at a time.');
+                        totals=metrics;
+                    } else {
+                        if (!firstName&&!lastName) throw new Error('Row '+(i+1)+' is missing a driver name.');
+                        rows.push({firstName,lastName,...metrics,...(driverKey?{metricDriverKey:driverKey}:{}),
+                            ...(metrics.exchange===null && cells[map.exchange]?{exchangeUnavailable:true}:{})});
+                    }
+                }
+                if (!rows.length && !totals) throw new Error('No metrics were found in the pasted table.');
+                return {rows,totals};
+            };
+            const reviewNames = (report,people) => report.rows.map(row=>{
+                const source=metricsPersonName(row),key=normalizeContactNameKey(source);
+                if (!key) throw new Error('A report row has no readable driver name.');
+                const name=people.importName(source),ids=people.importIdTargets(row);
+                if (ids.length>1 || (name && ids.length && ids[0]!==normalizeContactNameKey(name)))
+                    throw new Error('The saved DriverKey and name disagree for '+source+'. Check the source report and saved names.');
+                return {source,name,driverKey:row.metricDriverKey || '',idTarget:ids[0] || ''};
+            });
+            const apply = (data,tab,report,people,selections=[],paste=false) => {
+                if (!['wtd','mtd'].includes(tab) || (!report?.rows?.length && !(paste && report?.totals)) || (!paste && !report.totals))
+                    throw new Error('Choose a complete WTD or MTD report.');
+                const review=reviewNames(report,people),existing=data.metricsTracker?.[tab] || [];
+                const merged=existing.slice(),byName=new Map(),byId=new Map(),updated=[],touched=new Set(),seen=new Set(),seenIds=new Set(),seenSources=new Set();
+                const choices=new Set([...people.importChoices,...existing.map(metricsPersonName)]);
+                const needsOriginalTotal=paste && !report.totals && data.metricsTracker?.[tab+'Totals']!=null;
+                const indexSaved = (map,key,index) => {
+                    if (!key) return;
+                    if (map.has(key) && map.get(key)!==index) throw new Error('Two saved rows share a driver name or DriverKey ('+key+'). Review the saved rows first.');
+                    map.set(key,index);
+                };
                 existing.forEach((row,i)=>{
-                    const key=keyOf(row);
-                    if (byName.has(key)) throw new Error('Two saved rows match '+metricsPersonName(prepare(row))+'. Review their names before importing.');
-                    byName.set(key,i);
-                    if (row.metricDriverKey) {
-                        if (byId.has(row.metricDriverKey)) throw new Error('Two saved rows use the same DriverKey. Review their names before importing.');
-                        byId.set(row.metricDriverKey,i);
-                    }
+                    const name=metricsPersonName(row);
+                    for (const label of [name,row.metricReportName,people.importName(name),...confirmedMetricSpellings(row)]) indexSaved(byName,normalizeContactNameKey(label),i);
+                    indexSaved(byId,text(row.metricDriverKey),i);
                 });
-                const savedNames = new Set(byName.keys());
-                const seenIds = new Set();
-                for (const source of incoming) {
-                    if (people?.idMatch(source)===null) throw new Error('The DriverKey and saved names disagree for '+metricsPersonName(source)+'. Review this driver before importing.');
-                    const row=prepare(source), key=normalizeContactNameKey(metricsPersonName(row));
-                    if (seen.has(key) || (row.metricDriverKey && seenIds.has(row.metricDriverKey))) throw new Error('Two report rows match '+metricsPersonName(row)+'. Review their names before importing.');
-                    seen.add(key);
-                    if(row.metricDriverKey) seenIds.add(row.metricDriverKey);
-                    let bySpelling=byName.get(key), matchedExistingSpelling=false;
-                    if (bySpelling===undefined && people && people.resolve(metricsPersonName(row))==='') {
-                        const nearby=findSurveyNameMatch(key,savedNames);
-                        if (nearby) { bySpelling=byName.get(nearby); matchedExistingSpelling=true; }
-                    }
-                    const byReportId=byId.get(row.metricDriverKey);
-                    const index=byReportId ?? bySpelling, saved=existing[index];
-                    if ((byReportId!==undefined && bySpelling!==undefined && byReportId!==bySpelling) ||
-                        (saved && row.metricDriverKey && saved.metricDriverKey && row.metricDriverKey!==saved.metricDriverKey) || touched.has(index)) {
-                        throw new Error('Conflicting matches for '+metricsPersonName(row)+'. Review the driver names and DriverKeys before importing.');
-                    }
+                for (const [i,row] of report.rows.entries()) {
+                    const {source,name,driverKey,idTarget}=review[i],target=name || selections[i];
+                    if (!target || (!name && target!==source && !choices.has(target))) throw new Error('Choose a driver for '+source+'.');
+                    const key=normalizeContactNameKey(target);
+                    const sourceKey=normalizeContactNameKey(source);
+                    if (seenSources.has(sourceKey)) throw new Error('Two report rows have the same name ('+source+'). Check the source report.');
+                    seenSources.add(sourceKey);
+                    if (people.duplicateRosterNames.has(key)) throw new Error('Two roster entries share the name '+target+'. Give them distinct names in the directory before importing.');
+                    if (idTarget && idTarget!==key) throw new Error('DriverKey '+driverKey+' is linked to a different driver. Check the match for '+source+'.');
+                    if (seen.has(key) || (driverKey && seenIds.has(driverKey))) throw new Error('Two report rows match '+target+' or share a DriverKey. Check both rows.');
+                    seen.add(key);if (driverKey) seenIds.add(driverKey);
+                    const indexes=new Set([byName.get(key),byName.get(sourceKey),byId.get(driverKey)].filter(j=>j!==undefined));
+                    const index=[...indexes][0],saved=existing[index];
+                    if (indexes.size>1 || touched.has(index) || (saved?.metricDriverKey && driverKey && text(saved.metricDriverKey)!==driverKey))
+                        throw new Error('Conflicting saved rows or DriverKeys for '+source+'. Check the report and saved names.');
+                    if (saved && (saved.metricNameConfirmed || people.importRoster.has(normalizeContactNameKey(metricsPersonName(saved)))) &&
+                        normalizeContactNameKey(people.importName(metricsPersonName(saved)) || metricsPersonName(saved))!==key)
+                        throw new Error('A saved row for '+metricsPersonName(saved)+' already uses this report name or DriverKey. Review that row before importing.');
+                    if (saved && byId.has(driverKey) && ![source,target].some(label=>byName.get(normalizeContactNameKey(label))===index))
+                        throw new Error('DriverKey '+driverKey+' belongs to '+metricsPersonName(saved)+'. Check the report and selected name.');
+                    if (needsOriginalTotal && (!saved || fields.some(field=>text(saved[field])!==text(row[field]))))
+                        throw new Error('This period already has a report Total. Include the updated Total row when pasting changed scores.');
                     const item={...saved,...row,id:saved?.id ?? row.id ?? (globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2))};
-                    if (!row.exchangeUnavailable) delete item.exchangeUnavailable;
-                    if (saved?.metricNameConfirmed) {
-                        const corrected=prepare(saved);
-                        item.metricReportName=corrected.metricReportName;
-                        item.firstName=corrected.firstName;
-                        item.lastName=corrected.lastName;
-                    } else if (matchedExistingSpelling) {
-                        item.metricReportName=row.metricReportName || metricsPersonName(source);
-                        item.firstName=saved.firstName;
-                        item.lastName=saved.lastName;
+                    if (target!==source) {
+                        const parts=target.split(/\s+/),firstWords=text(row.firstName).split(/\s+/).length;
+                        const split=firstWords<parts.length && normalizeContactNameKey(parts.slice(0,firstWords).join(' '))===normalizeContactNameKey(row.firstName) ? firstWords : 1;
+                        item.firstName=parts.slice(0,split).join(' ');item.lastName=parts.slice(split).join(' ');
                     }
+                    item.metricNameConfirmed=true;
+                    item.metricReportName=source;
+                    const otherSpellings=confirmedMetricSpellings(saved || {}).filter(label=>label!==source);
+                    if (otherSpellings.length) item.metricReportAliases=otherSpellings;
+                    else delete item.metricReportAliases;
+                    if (!row.exchangeUnavailable) delete item.exchangeUnavailable;
                     updated.push(item);
                     if (index===undefined) merged.push(item);
-                    else { merged[index]=item; touched.add(index); }
+                    else {merged[index]=item;touched.add(index);}
                 }
-                return {rows:reportOrder ? [...updated,...existing.filter((row,i)=>!touched.has(i))] : merged,kept:existing.length-touched.size};
+                const tracker={...data.metricsTracker};
+                if (updated.length) tracker[tab]=paste ? merged : sort([...updated,...existing.filter((_,i)=>!touched.has(i))]);
+                if (report.totals) tracker[tab+'Totals']={...report.totals};
+                return {data:{...data,metricsTracker:tracker},imported:updated.length,kept:existing.length-touched.size};
             };
-            const apply = (data,tab,report,people) => {
-                if(!['wtd','mtd'].includes(tab)||!report?.rows?.length||!report.totals)throw new Error('Choose a complete WTD or MTD report.');
-                const merged=mergeRows(data.metricsTracker?.[tab] || [],report.rows,people,true);
-                return {data:{...data,metricsTracker:{...data.metricsTracker,[tab]:sort(merged.rows),[tab+'Totals']:{...report.totals}}},imported:report.rows.length,kept:merged.kept};
-            };
-            return {read,parse,choose,apply,mergeRows,sort,nameKey,columns};
+            return {read,parse,choose,apply,reviewNames,parsePaste,sort,nameKey,columns};
         })();
 
         const FeedbackWorkbookImport = (()=>{
@@ -10006,7 +10090,7 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
             const text=value=>String(value??'').replace(/\u00a0/g,' ').trim();
             const norm=value=>text(value).toLowerCase().replace(/[^a-z0-9]/g,'');
             const unit=value=>text(value).toUpperCase().replace(/\s+/g,'');
-            const aliases={serviceUnit:['routenumber','serviceunit','serviceunitnumber','su','sunumber'],route:['city','routename','route','tag'],door:['door','dockdoor'],date:['date','routedate'],stops:['stops','stps'],pcs:['pieces','pcs'],cube:['volumeft','volumeft3','cube','cubes','volume'],minutes:['totaltimemin','totaltimeminutes'],hos:['hos','hoursofservice'],mileage:['totaldistancemi','miles','mileage','mi']};
+            const aliases={serviceUnit:['routenumber','serviceunit','serviceunitnumber','su','sunumber'],driver:['driver','drivername','assigneddriver'],route:['city','routename','route','tag'],door:['door','dockdoor'],date:['date','routedate'],stops:['stops','stps'],pcs:['pieces','pcs'],cube:['volumeft','volumeft3','cube','cubes','volume'],minutes:['totaltimemin','totaltimeminutes'],hos:['hos','hoursofservice'],mileage:['totaldistancemi','miles','mileage','mi']};
             const columns=row=>Object.fromEntries(Object.entries(aliases).map(([key,names])=>[key,row.map(norm).findIndex(v=>names.includes(v))]));
             const blank=value=>!text(value)||text(value)==='-';
             const number=(value,label,integer=false)=>{const raw=text(value).replace(/,/g,'');if(!/^\d+(?:\.\d+)?$/.test(raw)||!Number.isFinite(Number(raw))||(integer&&!Number.isInteger(Number(raw))))throw new Error('Invalid '+label+': '+(text(value)||'blank')+'.');return Number(raw);};
@@ -10019,14 +10103,14 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
                     if(columns(raw).serviceUnit>=0)continue;
                     if(!/^[A-Z][A-Z0-9-]{1,35}$/.test(serviceUnit))throw new Error('Row '+(i+1)+' has an unreadable service unit.');
                     if(seen.has(serviceUnit))throw new Error('The report lists '+serviceUnit+' more than once. Review the source before importing.');seen.add(serviceUnit);
-                    for(const field of ['serviceUnit','date','stops','pcs','cube','minutes','hos','mileage']){const detail=table.cellDetails?.[i]?.[map[field]];if(detail?.error||detail?.uncachedFormula)throw new Error('Row '+(i+1)+' contains an Excel error or an uncalculated formula.');}
+                    for(const field of ['serviceUnit','driver','date','stops','pcs','cube','minutes','hos','mileage']){const detail=table.cellDetails?.[i]?.[map[field]];if(detail?.error||detail?.uncachedFormula)throw new Error('Row '+(i+1)+' contains an Excel error or an uncalculated formula.');}
                     const date=map.date>=0?FeedbackWorkbookImport.dateKey(raw[map.date],table.date1904):'';
                     if(map.date>=0&&!date)throw new Error('Row '+(i+1)+' has an unreadable route date.');
                     const minutes=map.minutes>=0?number(raw[map.minutes],'total time in minutes',true):null;
                     const hos=minutes!==null?Math.floor(minutes/60)+':'+String(minutes%60).padStart(2,'0'):formatRouteHOS(raw[map.hos]);
                     if(!hos||parseRouteHOSMinutes(hos)===null)throw new Error('Row '+(i+1)+' has an unreadable HOS duration.');
                     const route=map.route>=0&&!blank(raw[map.route])?text(raw[map.route]):'';
-                    routes.push({serviceUnit,date,door:'',route,stops:String(number(raw[map.stops],'stops',true)),pcs:String(number(raw[map.pcs],'pieces',true)),cube:roundRouteCube(String(number(raw[map.cube],'Cube'))),hos,mileage:String(number(raw[map.mileage],'miles'))});
+                    routes.push({serviceUnit,date,door:'',route,...(!blank(raw[map.driver])?{driver:text(raw[map.driver])}:{}),stops:String(number(raw[map.stops],'stops',true)),pcs:String(number(raw[map.pcs],'pieces',true)),cube:roundRouteCube(String(number(raw[map.cube],'Cube'))),hos,mileage:String(number(raw[map.mileage],'miles'))});
                 }
                 if(!routes.length)throw new Error('No route detail rows were found.');
                 return {name:table.name,rows:routes};
@@ -10044,11 +10128,14 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
             };
             const parseAssignments=table=>{
                 const rows=FeedbackWorkbookImport.expand(table),result=[],seen=new Set();let map=null;
-                for(const raw of rows){const c=columns(raw);if(c.serviceUnit>=0&&c.route>=0&&c.door>=0){map=c;continue;}if(!map)continue;
+                for(const [index,raw] of rows.entries()){const c=columns(raw);if(c.serviceUnit>=0&&(c.driver>=0||(c.route>=0&&c.door>=0))){map=c;continue;}if(!map)continue;
                     const serviceUnit=unit(raw[map.serviceUnit]);if(!serviceUnit||!/^([A-Z]+)\d+-\d+$/.test(serviceUnit))continue;
+                    const driverCell=table.cellDetails?.[index]?.[map.driver];
+                    if(driverCell?.error||driverCell?.uncachedFormula)throw new Error('Check the driver cell for '+serviceUnit+' before importing.');
                     const route=blank(raw[map.route])?'':text(raw[map.route]),door=blank(raw[map.door])?'':text(raw[map.door]);
-                    if(!route&&!door)continue;if(seen.has(serviceUnit))throw new Error('The routing sheet lists '+serviceUnit+' more than once.');seen.add(serviceUnit);
-                    result.push({serviceUnit,route,door});
+                    const driver=blank(raw[map.driver])?'':text(raw[map.driver]);
+                    if(!route&&!door&&!driver)continue;if(seen.has(serviceUnit))throw new Error('The routing sheet lists '+serviceUnit+' more than once.');seen.add(serviceUnit);
+                    result.push({serviceUnit,route,door,...(driver?{driver}:{})});
                 }
                 return result;
             };
@@ -10058,13 +10145,17 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
                 if(!report?.rows?.length)throw new Error('Choose the route report first.');
                 const dates=[...new Set(report.rows.map(r=>r.date).filter(Boolean))];
                 if(dates.some(d=>d!==date))throw new Error('This report is for '+dates.join(', ')+'. Select that dashboard date before importing.');
-                const byUnit=new Map((assignments?.rows||[]).map(r=>[unit(r.serviceUnit),r])),rows=report.rows.map(r=>{const a=byUnit.get(unit(r.serviceUnit)),doorCheck=a?.doorCheck||(assignments?.image?{status:'review',reason:'No matching screenshot row.',crop:''}:null);return {...r,door:a?a.door:r.door,route:a?.route||r.route,...(doorCheck?{doorCheck}:{})};});
+                const byUnit=new Map((assignments?.rows||[]).map(r=>[unit(r.serviceUnit),r])),rows=report.rows.map(r=>{
+                    const a=byUnit.get(unit(r.serviceUnit)),doorCheck=a?.doorCheck||(assignments?.image?{status:'review',reason:'No matching screenshot row.',crop:''}:null);
+                    if(a?.driver && r.driver && portalName(a.driver)!==portalName(r.driver))throw new Error('The two worksheets list different drivers for '+r.serviceUnit+'. Confirm the assignment before importing.');
+                    return {...r,door:a?a.door:r.door,route:a?.route||r.route,...(a?.driver?{driver:a.driver}:{}),...(doorCheck?{doorCheck}:{})};
+                });
                 const unreadable=rows.filter(r=>r.doorCheck?.status==='review').map(r=>r.serviceUnit);
                 return {rows,warnings:[...(!dates.length?['The report has no date. Check the selected dashboard date.']:[]),...(unreadable.length?['Unreadable screenshot doors will stay blank: '+unreadable.join(', ')+'. Other routes will import normally.']:[]),...(rows.some(r=>!r.door)?[rows.filter(r=>!r.door).length+' route(s) have no door number in this preview.']:[]),...(rows.some(r=>!r.route)?[rows.filter(r=>!r.route).length+' route(s) have no route name. Add a routing screenshot or fill them in the preview.']:[])]};
             };
             const apply=(existing,report,date)=>{
                 const prepared=combine(report,null,date),existingUnits=new Set((existing||[]).map(r=>unit(r.serviceUnit)).filter(Boolean)),seen=new Set(existingUnits),added=[];let skipped=0;
-                for(const r of prepared.rows){if(seen.has(unit(r.serviceUnit))){skipped++;continue;}if(parseRouteHOSMinutes(r.hos)===null)throw new Error('Check HOS for '+r.serviceUnit+'. Use hours:minutes.');seen.add(unit(r.serviceUnit));added.push({id:crypto.randomUUID(),cnt:'',door:r.doorCheck?.status==='review'?'':text(r.door),serviceUnit:unit(r.serviceUnit),route:text(r.route),contractor:'',driver:'',helper:'',stops:String(number(r.stops,'stops',true)),pcs:String(number(r.pcs,'pieces',true)),cube:roundRouteCube(String(number(r.cube,'Cube'))),hos:formatRouteHOS(r.hos),mileage:String(number(r.mileage,'miles')),uniform:false,uniformNote:'',timeOffDock:'',returned:'',checkedIn:false});}
+                for(const r of prepared.rows){if(seen.has(unit(r.serviceUnit))){skipped++;continue;}if(parseRouteHOSMinutes(r.hos)===null)throw new Error('Check HOS for '+r.serviceUnit+'. Use hours:minutes.');seen.add(unit(r.serviceUnit));added.push({id:crypto.randomUUID(),cnt:'',door:r.doorCheck?.status==='review'?'':text(r.door),serviceUnit:unit(r.serviceUnit),route:text(r.route),contractor:'',driver:text(r.driver),helper:'',stops:String(number(r.stops,'stops',true)),pcs:String(number(r.pcs,'pieces',true)),cube:roundRouteCube(String(number(r.cube,'Cube'))),hos:formatRouteHOS(r.hos),mileage:String(number(r.mileage,'miles')),uniform:false,uniformNote:'',timeOffDock:'',returned:'',checkedIn:false});}
                 return {rows:numberRouteRows([...(existing||[]),...added]),imported:added.length,skipped,unreadableDoors:prepared.rows.filter(r=>r.doorCheck?.status==='review'&&!existingUnits.has(unit(r.serviceUnit))).map(r=>r.serviceUnit)};
             };
             return {read,readAssignments,parse,parseAssignments,combine,apply,unit};
@@ -10332,7 +10423,7 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
                         <div className="text-sm font-semibold text-slate-200">{newRows.length} routes to add · {skipped} already in the table</div>
                         <p className="text-xs text-slate-400">Count numbers automatically. Contractor, Driver and Helper start blank.</p>
                         {prepared.warnings.map(message=><p className="text-xs text-amber-300" key={message}>{message}</p>)}
-                        <div className="overflow-auto max-h-96 rounded-lg border border-slate-600"><table className="w-full min-w-[1100px] text-xs text-slate-200"><thead><tr>{ROUTE_COLUMNS.map(col=><th className="bg-slate-900 p-2 text-left sticky top-0" key={col.key}>{col.label}</th>)}</tr></thead><tbody>{newRows.map((row,index)=><tr key={row.serviceUnit} className="bg-slate-800 border-t border-slate-700">{ROUTE_COLUMNS.map(col=><td key={col.key} className="p-1 border-r border-slate-700">{col.key==='cnt'?String((existingRows||[]).length+index+1):['door','route','stops','pcs','cube','hos','mileage'].includes(col.key)?<input aria-label={'Preview '+col.label+' '+row.serviceUnit} className="w-full min-w-[4rem] bg-slate-900 border border-slate-600 rounded px-2 py-1 text-slate-100" value={row[col.key]??''} onChange={e=>edit(row.serviceUnit,col.key,e.target.value)}/>:col.key==='serviceUnit'?row.serviceUnit:''}</td>)}</tr>)}</tbody></table></div>
+                        <div className="overflow-auto max-h-96 rounded-lg border border-slate-600"><table className="w-full min-w-[1100px] text-xs text-slate-200"><thead><tr>{ROUTE_COLUMNS.map(col=><th className="bg-slate-900 p-2 text-left sticky top-0" key={col.key}>{col.label}</th>)}</tr></thead><tbody>{newRows.map((row,index)=><tr key={row.serviceUnit} className="bg-slate-800 border-t border-slate-700">{ROUTE_COLUMNS.map(col=><td key={col.key} className="p-1 border-r border-slate-700">{col.key==='cnt'?String((existingRows||[]).length+index+1):['door','route','stops','pcs','cube','hos','mileage'].includes(col.key)?<input aria-label={'Preview '+col.label+' '+row.serviceUnit} className="w-full min-w-[4rem] bg-slate-900 border border-slate-600 rounded px-2 py-1 text-slate-100" value={row[col.key]??''} onChange={e=>edit(row.serviceUnit,col.key,e.target.value)}/>:['serviceUnit','driver'].includes(col.key)?row[col.key]:''}</td>)}</tr>)}</tbody></table></div>
                         <div className="flex gap-2"><button type="button" disabled={disabled||!!busy||!newRows.length} className={button} onClick={add}>Add {newRows.length} routes to table</button><button type="button" disabled={!!busy} className={button} onClick={()=>{request.current++;setReport(null);setAssignments(null);setDraft(null);setError('');}}>Cancel import</button></div>
                     </>}
                 </div>}
@@ -10530,7 +10621,7 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
             return {receive};
         })();
 
-        const MetricsExcelImport = ({tab,locationLabel,dateLabel,onImport,disabled=false}) => {
+        const MetricsExcelImport = ({tab,locationLabel,dateLabel,onImport,onReading,disabled=false}) => {
             const importer=tab==='feedback'?FeedbackWorkbookImport:MetricsWorkbookImport;
             const fileInput=useRef(null),dropArea=useRef(null),request=useRef(0),mounted=useRef(true),latest=useRef(null),loading=useRef(false),dragWatchdog=useRef(null),attachmentAbort=useRef(null);
             latest.current={onImport,disabled};
@@ -10540,7 +10631,7 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
                 if(item.error)throw new Error(item.error);
                 const result=latest.current.onImport(item.report);
                 setReports([]);setError('');
-                setMessage(tab==='feedback'?FeedbackWorkbookImport.message(result):`${result.imported} drivers imported into ${tab.toUpperCase()} and sorted. Original Total figures kept. ${result.kept?result.kept+' existing driver(s) not in this sheet were kept. ':''}Select Save Changes to save.`);
+                setMessage(tab==='feedback'?FeedbackWorkbookImport.message(result):'');
             };
             const resetDropFeedback = () => {clearTimeout(dragWatchdog.current);dragWatchdog.current=null;setOver(false);};
             const load = async (files,details=null) => {
@@ -10548,6 +10639,7 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
                 if(loading.current||latest.current.disabled)return;
                 setError('');setMessage('');setReports([]);
                 const token=++request.current;loading.current=true;setBusy(true);let timer=null;
+                onReading?.(true);
                 try{
                     if(files&&typeof files.then==='function')files=await Promise.race([files,new Promise((_,reject)=>{timer=setTimeout(()=>{attachmentAbort.current?.abort();reject(new Error('Outlook did not finish transferring the attachment. No data was changed.'));},15000);})]);
                     if(!mounted.current||token!==request.current||latest.current.disabled)return;
@@ -10559,7 +10651,7 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
                     const selected=importer.choose(items,tab);
                     if(selected)apply(selected);else{setReports(items);setMessage('Choose the worksheet to import.');}
                 }catch(failure){if(mounted.current&&token===request.current)setError(failure.message||'This Excel file could not be read.');}
-                finally{clearTimeout(timer);attachmentAbort.current?.abort();attachmentAbort.current=null;loading.current=false;if(mounted.current&&token===request.current)setBusy(false);}
+                finally{clearTimeout(timer);attachmentAbort.current?.abort();attachmentAbort.current=null;loading.current=false;if(mounted.current&&token===request.current){setBusy(false);onReading?.(false);}}
             };
             useEffect(()=>{
                 mounted.current=true;
@@ -10623,6 +10715,89 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
                 {message&&<p role="status" className="text-xs text-emerald-300 mt-2">{message}</p>}
                 {error&&<p role="alert" className="text-xs text-rose-300 mt-2">{error}</p>}
             </section>;
+        };
+
+        const metricsPeriodSnapshot = (tracker,tab) => JSON.stringify([tracker?.[tab] || [],tracker?.[tab+'Totals'] ?? null],(_,value)=>
+            value && typeof value==='object' && !Array.isArray(value) ? Object.fromEntries(Object.keys(value).sort().map(key=>[key,value[key]])) : value);
+        const verifyMetricsImportBaselines = (baselines,latest,draft) => {
+            for (const [tab,expected] of Object.entries(baselines)) {
+                const current=metricsPeriodSnapshot(latest,tab);
+                if (current!==expected && current!==metricsPeriodSnapshot(draft,tab)) throw new Error('Another editor changed the '+tab.toUpperCase()+' report. Reopen the latest day and import it again.');
+            }
+        };
+        const MetricsPeriodImport = ({tab,locationLabel,dateLabel,tracker,people,ready,canImport,onApply}) => {
+            const [pending,setPending]=useState(null),[selections,setSelections]=useState([]),[message,setMessage]=useState(''),[error,setError]=useState('');
+            const [reading,setReading]=useState(false);
+            const disabled=!ready || !canImport;
+            const applyReport = (report,paste,selected) => {
+                if (disabled) throw new Error('Wait for the location records and edit access before importing.');
+                const result=MetricsWorkbookImport.apply({metricsTracker:tracker},tab,report,people,selected,paste);
+                onApply(result.data.metricsTracker);
+                setPending(null);setSelections([]);setError('');
+                return result;
+            };
+            const statusText = (result,report) => (result.imported ? result.imported+' driver(s) imported into '+tab.toUpperCase()+'. ' : '')+
+                (report.totals ? 'Original report Total kept. ' : '')+(result.imported && result.kept ? result.kept+' existing driver(s) kept. ' : '')+'Select Save Changes to save.';
+            const start = (report,paste=false) => {
+                if (disabled || pending) throw new Error('Finish the open review and wait for the location records before importing.');
+                setMessage('');setError('');
+                const review=MetricsWorkbookImport.reviewNames(report,people);
+                if (review.some(item=>!item.name)) {
+                    setPending({report,paste,review,snapshot:metricsPeriodSnapshot(tracker,tab)});
+                    setSelections([]);return {pending:true};
+                }
+                const result=applyReport(report,paste,[]);
+                setMessage(statusText(result,report));return result;
+            };
+            const confirm = () => {
+                try {
+                    const current=MetricsWorkbookImport.reviewNames(pending.report,people);
+                    if (metricsPeriodSnapshot(tracker,tab)!==pending.snapshot || JSON.stringify(current)!==JSON.stringify(pending.review))
+                        throw new Error('The saved rows or driver matches changed during review. Cancel and import the report again.');
+                    setMessage(statusText(applyReport(pending.report,pending.paste,selections),pending.report));
+                } catch (failure) {setError(failure.message);}
+            };
+            const options=useMemo(()=>[...new Set([...people.importChoices,...(tracker?.[tab] || []).map(metricsPersonName)])].filter(Boolean).sort((a,b)=>a.localeCompare(b)),[people,tracker,tab]);
+            return <>
+                <MetricsExcelImport tab={tab} locationLabel={locationLabel} dateLabel={dateLabel} onImport={report=>start(report)} onReading={setReading} disabled={disabled||!!pending}/>
+                <label className="block text-xs font-bold text-indigo-300">Paste {tab.toUpperCase()} Excel data
+                    <textarea className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-sm text-slate-200" rows="2" value="" onChange={()=>{}} disabled={disabled||reading||!!pending}
+                        placeholder="Paste the driver rows from Excel. Include the Total when updating a report that already has one." onPaste={event=>{
+                            event.preventDefault();
+                            try {start(MetricsWorkbookImport.parsePaste(event.clipboardData.getData('text/plain')),true);}
+                            catch (failure) {setMessage('');setError(failure.message);}
+                        }}/>
+                </label>
+                {!ready && <p role="status" className="mt-2 text-xs text-slate-300">Waiting for this location’s saved reports and driver names.</p>}
+                {pending && <section aria-label="Review driver names" className="mt-3 rounded-lg border border-amber-500/50 p-3">
+                    <h4 className="font-bold text-amber-200">Review driver names</h4>
+                    <p className="my-2 text-xs text-slate-300">Confirm each report name to import all {pending.report.rows.length} rows together. Save Changes remembers your choices for {locationLabel}.</p>
+                    {pending.review.map((item,i)=>{
+                        if (item.name) return null;
+                        const possible=[],others=[],raw=normalizeContactNameKey(item.source);
+                        for (const label of options) {
+                            if (label===item.source) continue;
+                            const key=normalizeContactNameKey(label);
+                            (key===item.idTarget || findSurveyNameMatch(raw,new Set([key])) ? possible : others).push(label);
+                        }
+                        return <label key={i} className="mt-3 block text-sm font-semibold text-slate-100">{item.source}{item.driverKey && ' · DriverKey '+item.driverKey}
+                            <select className="mt-1 block w-full rounded border border-slate-600 bg-slate-900 p-2" value={selections[i] || ''} onChange={event=>{
+                                const next=selections.slice();next[i]=event.target.value;setSelections(next);setError('');
+                            }}>
+                                <option value="">Choose a match…</option><option value={item.source}>Keep report name · {item.source}</option>
+                                {possible.length>0 && <optgroup label="Possible matches">{possible.map(label=><option key={label}>{label}</option>)}</optgroup>}
+                                {others.length>0 && <optgroup label="Other location names">{others.map(label=><option key={label}>{label}</option>)}</optgroup>}
+                            </select>
+                        </label>;
+                    })}
+                    <div className="mt-3 flex flex-wrap gap-3">
+                        <button type="button" className="rounded bg-indigo-600 px-3 py-2 text-sm font-bold text-white disabled:opacity-50" disabled={disabled||pending.review.some((item,i)=>!item.name&&!selections[i])} onClick={confirm}>Confirm and import</button>
+                        <button type="button" className="rounded border border-slate-600 px-3 py-2 text-sm text-slate-200" onClick={()=>{setPending(null);setSelections([]);setError('');}}>Cancel import</button>
+                    </div>
+                </section>}
+                {message && <p role="status" className="mt-2 text-xs text-emerald-300">{message}</p>}
+                {error && <p role="alert" className="mt-2 text-xs text-rose-300">{error}</p>}
+            </>;
         };
 
         const EMPTY_METRICS_DRAG_ROWS = [];
@@ -11926,7 +12101,7 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
         };
         const taskNeedsUpdate = task => getTaskWaitingUids(task).length > 0;
         // Store deadlines as UTC and interpret input in the selected location's time zone.
-        const taskDueInput = iso => iso ? new Intl.DateTimeFormat('sv-SE', { timeZone: ACTIVE_LOCATION_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso)).replace(' ', 'T') : '';
+        const taskDueInput = (iso,timeZone=ACTIVE_LOCATION_TIME_ZONE) => iso ? new Intl.DateTimeFormat('sv-SE', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso)).replace(' ', 'T') : '';
         const taskDueFromInput = value => {
             if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) throw new Error('Choose a deadline in ' + locationClockLabel() + ' time.');
             const wall = Date.parse(value + 'Z');
@@ -12474,7 +12649,7 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
             return next;
         };
         const overviewChecklists = {midDay:'status',loadout:'compliance',endOfDay:'admin'};
-        const overviewChecklistPath = /^(midDay\.status|loadout\.compliance|endOfDay\.admin)(?:\[(\d+)\])?$/;
+        const overviewChecklistPath = /^(midDay\.status|loadout\.compliance|endOfDay\.admin)(?:\[([^[\]\r\n]+)\])?$/;
         const describeSavedChanges = (before, after, detailChecklists = false) => {
             const changes = [];
             const ignored = new Set(['_auditId', 'lastUpdatedAt', 'lastUpdatedBy', 'updatedAt', 'updatedBy', 'createdAt']);
@@ -12659,6 +12834,77 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
             if (typeof before === 'boolean') return `removed the saved ${status(before)} status for “${label}”.`;
             return '';
         };
+        const checklistStatusName = status => status === true ? 'Compliant' : status === false ? 'Pending' : 'Not recorded';
+        // Legacy writers used these descriptions when an indexed change had no saved row label.
+        const unnamedChecklistDescriptions = new Set(['morning report','12 PM route update','5 PM route update','end-of-day route update',
+            'next-day route assignment','email review','supply-cart restock','route confirmation','the compliance check','an unidentified checklist item']);
+        const checklistItemTransition = (event, group, label) => {
+            if (!overviewChecklistPath.test(group) || group.includes('[') || typeof label !== 'string' || !label) return null;
+            const [section, list] = group.split('.');
+            const changes = Array.isArray(event.changes) ? event.changes.filter(change => typeof change?.field === 'string') : [];
+            const states = {before:[], after:[]};
+            const relevant = changes.filter(({field}) => field === section || field === group || field.startsWith(group + '['));
+            for (const change of relevant) {
+                const field = change.field;
+                const rowPath = field.replace(/\.(label|status)$/, '');
+                if (field === section || field === group || overviewChecklistPath.test(field)) {
+                    for (const side of ['before','after']) {
+                        const value = activityParseValue(change[side]);
+                        if (value == null) continue;
+                        if (field === section && !isPlainObject(value)) return null;
+                        const rows = field === section ? value[list] : field === group ? value : [value];
+                        if (rows == null) continue;
+                        if (!Array.isArray(rows) || rows.some(row => typeof row?.label !== 'string')) return null;
+                        for (const row of rows) if (row.label === label) states[side].push(row.status ?? undefined);
+                    }
+                } else if (field.endsWith('.label') && overviewChecklistPath.test(rowPath)) {
+                    const status = changes.find(other => other.field === rowPath + '.status');
+                    for (const side of ['before','after']) {
+                        if (change[side] !== label) continue;
+                        // A label-only diff says nothing about this row's unchanged status.
+                        if (!status) return null;
+                        states[side].push(activityParseValue(status[side]));
+                    }
+                }
+            }
+            if (states.before.length || states.after.length) {
+                if (Object.values(states).some(values => values.length > 1 || values.some(value => value !== undefined && typeof value !== 'boolean'))) return null;
+                const [before] = states.before, [after] = states.after;
+                return before === after ? null : {before, after};
+            }
+            // Some older diffs kept only an index and two booleans, but their saved
+            // summary named the actual row. Only pair evidence from the same save.
+            if (unnamedChecklistDescriptions.has(label) || /[\r\n]/.test(label) || event.changeCount > changes.length) return null;
+            const checklistChanges = changes.filter(({field}) => Object.keys(overviewChecklists).some(key =>
+                field === key || field === key + '.' + overviewChecklists[key] || field.startsWith(key + '.' + overviewChecklists[key] + '[')));
+            if (!relevant.length || !checklistChanges.every(({field}) => field.endsWith('.status')
+                && overviewChecklistPath.exec(field.slice(0,-7))?.[2] !== undefined)) return null;
+            const lines = String(event.summary || '').split(/\r?\n/);
+            const candidates = new Map();
+            for (const change of checklistChanges) {
+                const before = activityParseValue(change.before), after = activityParseValue(change.after);
+                if (typeof before !== 'boolean' || typeof after !== 'boolean' || before === after) continue;
+                if (lines.includes(checklistStatusLine(label,before,after)) || lines.includes('marked ' + label + (after ? ' completed.' : ' not completed.'))) {
+                    if (!change.field.startsWith(group + '[')) return null;
+                    candidates.set(after,{before,after});
+                }
+            }
+            return candidates.size === 1 ? candidates.values().next().value : null;
+        };
+        const checklistHistoryRows = (events, date, group, label) => {
+            const rows = [];
+            for (const event of events) {
+                if (event.collection !== 'dailyRecaps' || event.recordId !== date) continue;
+                const transition = checklistItemTransition(event,group,label);
+                if (!transition) continue;
+                const savedTime = typeof event.timestamp === 'string' && /(?:Z|[+-]\d\d:\d\d)$/i.test(event.timestamp)
+                    ? Date.parse(event.timestamp) : NaN;
+                const time = Number.isFinite(savedTime) ? savedTime : event.createdAt?.toMillis?.();
+                rows.push({id:event.id, ...transition, time:Number.isFinite(time) ? time : null,
+                    actor:(typeof event.actorName === 'string' && event.actorName.trim()) || (event.actorUid ? 'Account ' + event.actorUid : 'Actor not recorded')});
+            }
+            return rows.sort((a,b) => (b.time ?? -Infinity) - (a.time ?? -Infinity) || a.id.localeCompare(b.id));
+        };
         const describeAuditActivities = (event, beforeRecord, afterRecord) => {
             let changes = event.changes || [];
             if (beforeRecord && afterRecord) {
@@ -12806,11 +13052,16 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
                 if (field.endsWith('.rowOrder') && overviewChecklistPath.test(field.slice(0,-9))) {
                     add(setLine('checklist order',change.before,change.after,'rowOrder')); continue;
                 }
-                const compliance=field.match(/^(loadout\.compliance|midDay\.status|endOfDay\.admin)\[(\d+)\]\.status$/);
-                if (compliance) {
+                const compliance=field.endsWith('.status') && overviewChecklistPath.exec(field.slice(0,-7));
+                if (compliance?.[2] !== undefined) {
                     const prefix=field.replace(/\.status$/,''), item=itemAt(afterRecord,prefix,'after');
-                    const defaults={ 'loadout.compliance':['morning report','12 PM route update','5 PM route update','end-of-day route update'],'midDay.status':['next-day route assignment','email review','supply-cart restock'],'endOfDay.admin':['route confirmation'] };
-                    const label = item.label || defaults[compliance[1]][Number(compliance[2])] || 'the compliance check';
+                    const old=itemAt(beforeRecord,prefix,'before');
+                    if (old.label && item.label && old.label !== item.label) {
+                        add(checklistStatusLine(old.label,before,undefined));
+                        add(checklistStatusLine(item.label,undefined,after));
+                        continue;
+                    }
+                    const label = item.label || old.label || 'an unidentified checklist item';
                     add(checklistStatusLine(label,before,after)); continue;
                 }
                 const metric=field.match(/^((?:loadout|midDay|endOfDay)\.(?:metrics|risk|drivers)|metricsTracker\.(?:wtd|mtd|feedback))\[[^\]]+\]\.(\w+)$/);
@@ -12854,17 +13105,21 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
                 ? summary.split('\n').filter(Boolean) : describeAuditActivities(event);
             if (event.collection==='dailyRecaps' && summary) {
                 const replacements = new Map();
+                const indexedGroups = new Set();
+                for (const {field} of event.changes || []) {
+                    const row = field.endsWith('.status') && overviewChecklistPath.exec(field.slice(0,-7));
+                    if (row?.[2] !== undefined) indexedGroups.add(row[1]);
+                }
+                for (const line of lines) {
+                    const marked = /^marked (.+?) (not completed|completed)\.$/.exec(line);
+                    if (!marked || !indexedGroups.size) continue;
+                    const label = marked[1], completed = marked[2] === 'completed';
+                    const matches = [...indexedGroups].map(group => checklistItemTransition(event,group,label))
+                        .filter(transition => transition?.after === completed);
+                    if (matches.length === 1) replacements.set(line,[checklistStatusLine(label,matches[0].before,completed)]);
+                    else if (unnamedChecklistDescriptions.has(label)) replacements.set(line,['marked an unidentified checklist item ' + marked[2] + '.']);
+                }
                 for (const change of event.changes || []) {
-                    const statusField=change.field.endsWith('.status') && change.field.slice(0,-7);
-                    if (statusField && overviewChecklistPath.exec(statusField)?.[2] !== undefined) {
-                        const before=activityParseValue(change.before), after=activityParseValue(change.after);
-                        const label=activityPartialItem(event.changes,statusField,'after').label ||
-                            (typeof DEFAULT_DATA!=='undefined' && activityPathValue(DEFAULT_DATA,statusField)?.label);
-                        const oldLine=`marked ${label} ${after===true?'completed':'not completed'}.`;
-                        if (label && typeof before==='boolean' && typeof after==='boolean' && lines.includes(oldLine))
-                            replacements.set(oldLine,[checklistStatusLine(label,before,after)]);
-                        continue;
-                    }
                     const group = expandSavedChecklistGroup(change);
                     const row = change.field.match(overviewChecklistPath);
                     if (!group && !(row?.[2] !== undefined && (activityParseValue(change.after)?.label || activityParseValue(change.before)?.label))) continue;
@@ -13486,7 +13741,7 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
             });
             return { rows, changed: true, selected: getLinkedPreloadTeam(rows, dateKey) };
         };
-        const mergeDailyRecapEdits = (baseline, local, remote, dateKey) => {
+        const mergeDailyRecapEdits = (baseline, local, remote, dateKey, saving=false) => {
             let merged = mergeConcurrentEdits(baseline || {}, local, remote);
             const localCompliance = local?.loadout?.compliance, savedCompliance = remote?.loadout?.compliance;
             if (Array.isArray(localCompliance) && Array.isArray(savedCompliance)) {
@@ -13508,8 +13763,12 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
             const selected = choice && saved?.preloadArrival.assignmentId === choice.preloadArrival.assignmentId ? saved : choice;
             // Treat the designation as one shared choice. A live update must not
             // merge different assignments or carry an old team's confirmation forward.
+            const routeMap=day=>new Map((day?.routeTable || []).map(row=>[String(row?.id),row]));
+            const baseRoutes=routeMap(baseline),localRoutes=routeMap(local),remoteRoutes=routeMap(remote);
             return { ...merged, ...(merged.metricsTracker ? { metricsTracker: mergeMetricsTrackerOrder(baseline?.metricsTracker, local?.metricsTracker, merged.metricsTracker, remote?.metricsTracker) } : {}), routeTable: (merged.routeTable || []).map(row => {
                 if (!row) return row;
+                const id=String(row.id);
+                row=reconcileRouteDriverEdit(baseRoutes.get(id),localRoutes.get(id),remoteRoutes.get(id),row,saving);
                 const { preloadArrival, ...rest } = row;
                 return selected && String(row.id) === String(selected.id)
                     ? { ...rest, preloadArrival: selected.preloadArrival } : rest;
@@ -13561,7 +13820,7 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
 
         // Preserve concurrent activity and save each staff note edit separately,
         // so Firestore can prove that no existing note or author was removed.
-        const saveDailyRecapDocument = async (ref, draft, baseline) => {
+        const saveDailyRecapDocument = async (ref, draft, baseline, metricImportBaselines={}, metricsOnly=false) => {
             requireTeamAccount();
             const canManage = canManageLocationRecords(auth.currentUser);
             const beforeNotes = baseline?.shiftNotes || [];
@@ -13573,7 +13832,15 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
             await runTransaction(db, async transaction => {
                 const snapshot = await transaction.get(ref);
                 const latest = snapshot.exists() ? snapshot.data() : {};
-                let merged = mergeDailyRecapEdits(baseline || {}, draft, latest, ref.id);
+                if (Object.keys(metricImportBaselines).length)
+                    verifyMetricsImportBaselines(metricImportBaselines,normalizeMetricsNameData({metricsTracker:latest.metricsTracker}).metricsTracker,draft.metricsTracker);
+                let merged = mergeDailyRecapEdits(baseline || {}, draft, latest, ref.id,true);
+                if (metricsOnly) {
+                    // A sparse or new recap may have no Routes or Shift Notes. Keep their
+                    // editing defaults out of the write when only Metrics was edited.
+                    transaction.set(ref,{...latest,metricsTracker:merged.metricsTracker,lastUpdatedBy:draft.lastUpdatedBy,lastUpdatedAt:draft.lastUpdatedAt});
+                    return;
+                }
                 const preloadSelection = reconcilePreloadAssignmentRows(baseline?.routeTable || [], draft.routeTable || [], merged.routeTable || [], ref.id);
                 const savedTeam = getLinkedPreloadTeam(latest.routeTable, ref.id), selectedTeam = preloadSelection.selected;
                 const assignmentChanged = (savedTeam?.preloadArrival.assignmentId || '') !== (selectedTeam?.preloadArrival.assignmentId || '');
@@ -16351,7 +16618,7 @@ const copyScreenshotImageForEmail = async (createImage, options = {}) => {
                 </div>
             </article>;
         };
-        const DriverCoachingDialog = ({note,dateKey,actor,canWrite,onSave,onClose}) => {
+        const DriverCoachingDialog = ({note,dateKey,actor,canWrite,onSave,onClose,driverShare}) => {
             const records=driverCoachingRecords(note,dateKey),own=records.find(record=>record.authorUid===actor.uid);
             const [selectedUid,setSelectedUid]=useState(own?.authorUid || records[0]?.authorUid || actor.uid);
             const [editing,setEditing]=useState(records.length===0),[draft,setDraft]=useState('');
@@ -16397,6 +16664,7 @@ const copyScreenshotImageForEmail = async (createImage, options = {}) => {
                         {editing&&<form className="dc-editor" onSubmit={save}><label htmlFor="driver-coaching-text">Your coaching note for the drivers</label><textarea id="driver-coaching-text" aria-label="Your coaching note for the drivers" value={draft} onChange={event=>setDraft(event.target.value)} maxLength={3000} rows={4} required disabled={busy}/><div className="dc-editor-actions"><button type="button" disabled={busy} onClick={()=>{setEditing(false);setError('');}}>Cancel</button><button type="submit" className="dc-primary" disabled={busy||!draft.trim()}>{busy?'Saving…':'Save coaching'}</button></div></form>}
                         {error&&<p role="alert" className="dc-error">{error}</p>}{notice&&<p role="status" className="dc-notice">{notice}</p>}
                         <DriverCoachingCard source={source} record={selected}/>
+                        {!editing && !capturing && driverShare}
                     </div>
                 </div>
                 {image&&<div className="dc-image-overlay" role="dialog" aria-modal="true" aria-label="Coaching screenshot"><div className="dc-image-dialog"><header className="dc-titlebar"><h2>Driver coaching card</h2><button type="button" onClick={()=>setImage(null)} aria-label="Close screenshot preview"><X className="w-5 h-5"/></button></header><div className="dc-image-scroll"><img src={image.url} alt={'Driver coaching card with '+source.author+'’s call and '+selected?.author+'’s coaching note'}/></div><footer className="dc-image-footer"><span>{image.width.toLocaleString()} × {image.height.toLocaleString()} pixels</span>{copyNotice&&<span role="status">{copyNotice}</span>}<div className="dc-actions"><button type="button" onClick={copyForEmail} disabled={copying} className="dc-primary">{copying?'Copying…':'Copy image'}</button></div><a href={image.url} download={'Driver-Coaching-'+String(source.call.route || 'Call').replace(/[^a-z0-9_-]/gi,'')+'.png'}><Download className="w-4 h-4"/>Download PNG</a></footer></div></div>}
@@ -19522,11 +19790,13 @@ const WeeklyBillingFinalReconciliation = ({draft,sourceReport,restoreSource,expo
         // END PERSONAL DASHBOARD THEME
 
 // Embedded in the existing dashboard module; permissions are enforced by the callable service.
-let leadershipFunctionsPromise;
+let dashboardFunctionsPromise;
+const loadDashboardFunctions = () => dashboardFunctionsPromise ||= import('https://www.gstatic.com/firebasejs/11.6.1/firebase-functions.js').catch(error=>{dashboardFunctionsPromise=null;throw error;});
 async function leadershipAccessRequest(input){
-    if(!auth.currentUser)throw new Error('Sign in first.');
-    if(!leadershipFunctionsPromise)leadershipFunctionsPromise=import('https://www.gstatic.com/firebasejs/11.6.1/firebase-functions.js').catch(error=>{leadershipFunctionsPromise=null;throw error;});
-    const sdk=await leadershipFunctionsPromise;
+    const account=auth.currentUser;
+    if(!account || account.uid.startsWith('drv_'))throw new Error('Sign in with a staff account.');
+    const sdk=await loadDashboardFunctions();
+    if(auth.currentUser!==account)throw new Error('Your sign-in changed.');
     return (await sdk.httpsCallable(sdk.getFunctions(app,'us-central1'),'leadershipAccess')(input)).data;
 }
 function leadershipAccessError(error){
@@ -19592,10 +19862,305 @@ function LeadershipAccessSettings({account,accounts=[],request=leadershipAccessR
 }
 function LeadershipAccessPage(){
     const h=React.createElement,[account,setAccount]=useState(null),[ready,setReady]=useState(false);
-    useEffect(()=>onAuthStateChanged(auth,user=>{window.dashboardAppearance?.useAccount(user?.uid);setAccount(user);setReady(true);}),[]);
+    useEffect(()=>onAuthStateChanged(auth,user=>{const staff=user?.uid.startsWith('drv_')?null:user;window.dashboardAppearance?.useAccount(staff?.uid);setAccount(staff);setReady(true);}),[]);
     return h('main',{className:'la-page'},h('header',{className:'la-page-header'},h('div',null,h('h1',null,'Settings'),h('p',null,'Leadership access')),h('div',{className:'la-buttons'},h('a',{href:'./index.html?location='+encodeURIComponent(ACTIVE_LOCATION)},'Dashboard'),h('a',{href:'./leadership.html?location='+encodeURIComponent(ACTIVE_LOCATION)},'Leadership'))),!ready?h('p',null,'Checking your sign-in…'):account?h(LeadershipAccessSettings,{key:account.uid,account}):h('p',null,'Sign in to Leadership, then open Settings to manage access.'));
 }
 
+
+        const driverPortalAllowed = (action,account,kind) => {
+            if (!account?.uid || account.uid.startsWith('drv_')) return false;
+            if (['driverProvision','contractorProvision','driverDisable','contractorDisable'].includes(action)) return canManageLocationRecords(account);
+            const section=['driverDispatchArrival','driverDispatchHours'].includes(action) ? 'routes' : action==='driverShareFeedback' ? ({customer:'metrics',coaching:'shiftNotes'})[kind] : '';
+            const profile=accessProfilesCache.get(account.uid);
+            return Boolean(section && (canManageLocationRecords(account) || (profile?.permissions?.[section]===true && accountCanAction(account,section,'edit',profile))));
+        };
+        const driverStaffCall = async (action,payload,uid,current) => {
+            const sdk=await loadDashboardFunctions();
+            if (!current() || auth.currentUser?.uid!==uid || payload.site!==ACTIVE_LOCATION || !driverPortalAllowed(action,auth.currentUser,payload.kind))
+                throw new Error('Your account, location or editing access changed. Reopen this action.');
+            return (await sdk.httpsCallable(sdk.getFunctions(app,'us-central1'),action)(payload)).data;
+        };
+        const useDriverStaffAction = enabled => {
+            const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+            const allowed=useRef(enabled),mounted=useRef(true),running=useRef(false);
+            allowed.current=enabled;
+            useLayoutEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
+            const run=async work=>{
+                const current=()=>mounted.current && allowed.current;
+                if (running.current || !current()) return;
+                running.current=true;setBusy(true);setError('');setNotice('');
+                try {const message=await work(current);if(current())setNotice(message);}
+                catch(failure){if(mounted.current)setError(failure?.message || 'Could not save. Check your connection and try again.');}
+                finally {running.current=false;if(mounted.current)setBusy(false);}
+            };
+            return {busy,error,notice,run,reset:()=>{setNotice('');setError('');}};
+        };
+        const DriverStaffStatus = ({action}) => <>{action.error && <p role="alert" className="mt-2 text-xs text-rose-300">{action.error}</p>}{action.notice && <p role="status" className="mt-2 text-xs text-emerald-300">{action.notice}</p>}</>;
+        const driverFieldClass='block mt-1 w-full rounded border border-slate-600 bg-slate-900 p-2 text-sm text-slate-100';
+        const driverActionClass='rounded bg-indigo-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50';
+        const DriverPilotProvision = ({account,site,locationName,drivers,helpers=[],contractors,ready,call=driverStaffCall}) => {
+            const permitted=driverPortalAllowed('driverProvision',account);
+            const [role,setRole]=useState(''),[operation,setOperation]=useState('link'),[rosterId,setRosterId]=useState(''),[email,setEmail]=useState(''),[verified,setVerified]=useState('');
+            const [companyId,setCompanyId]=useState(''),[mode,setMode]=useState('selected'),[selected,setSelected]=useState([]);
+            const action=useDriverStaffAction(permitted && ready && site===ACTIVE_LOCATION);
+            if(!permitted)return null;
+            const revoking=operation==='revoke',contractor=role==='contractor';
+            const driverList=revoking ? drivers.filter(p=>portalSegment(p?.id)) : uniquePortalRoster(drivers);
+            const companies=revoking ? contractors.filter(p=>portalSegment(p?.id)) : uniquePortalRoster(contractors);
+            const driver=driverList.find(person=>String(person.id)===rosterId),company=companies.find(person=>String(person.id)===companyId);
+            const companyPeople=company?uniquePortalRoster([...drivers,...helpers]).filter(person=>String(person.contractorId)===companyId):[];
+            const eligible=companyPeople.filter(person=>drivers.includes(person));
+            const scoped=eligible.filter(person=>mode==='all' || selected.includes(String(person.id)));
+            const scopedHelpers=mode==='all'?companyPeople.filter(person=>helpers.includes(person)):[];
+            const address=email.trim(),subject=contractor?company:driver;
+            const target=contractor?{site,contractorId:companyId}:{site,rosterId};
+            const payload=revoking?target:contractor?{...target,email:address,mode,driverIds:mode==='all'?[]:scoped.map(p=>String(p.id))}:{...target,email:address};
+            const reviewKey=JSON.stringify([operation,role,payload,subject?.name,...(revoking?[]:[...scoped,...scopedHelpers].map(p=>[p.id,p.name]))]);
+            const valid=site===ACTIVE_LOCATION && ['driver','contractor'].includes(role) && (revoking?portalSegment(contractor?companyId:rosterId):
+                subject && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address) && (!contractor || mode==='all' || scoped.length>0));
+            const submit=e=>{
+                e.preventDefault();
+                if(!valid || verified!==reviewKey)return;
+                action.run(async current=>{
+                    const result=await call((contractor?'contractor':'driver')+(revoking?'Disable':'Provision'),payload,account.uid,current);
+                    if(revoking && result?.enabled!==false)throw new Error('Revocation was not confirmed. Check the account before retrying.');
+                    if(current()){setRosterId('');setCompanyId('');setSelected([]);setEmail('');setVerified('');}
+                    return revoking?'Portal access revoked for '+(subject?.name || (contractor?companyId:rosterId))+'.':
+                        'Pilot access saved for '+subject.name+'. Use password reset for the verified test email, then verify access on Android.';
+                });
+            };
+            return <section className="mb-4 rounded-lg border border-slate-700 p-4" aria-label="Android pilot access">
+                <h3 className="text-sm font-bold">Android pilot access</h3>
+                <p className="mt-1 text-xs text-slate-400">Link one verified test email at {locationName}. Verify the account on Android before activating more people.</p>
+                <form onSubmit={submit}><fieldset disabled={!ready||action.busy} className="mt-3 space-y-3">
+                    <label className="block text-xs">Access action<select aria-label="Access action" className={driverFieldClass} value={operation} onChange={e=>{setOperation(e.target.value);setRole('');setEmail('');setCompanyId('');setRosterId('');setSelected([]);setVerified('');action.reset();}}>
+                        <option value="link">Link or update access</option><option value="revoke">Revoke access</option></select></label>
+                    <label className="block text-xs">Pilot role<select aria-label="Pilot role" required className={driverFieldClass} value={role} onChange={e=>{setRole(e.target.value);setEmail('');setSelected([]);setMode('selected');setCompanyId('');setRosterId('');setVerified('');action.reset();}}>
+                        <option value="">Select role</option><option value="driver">Driver</option><option value="contractor">Master Contractor</option></select></label>
+                    {role==='driver' && <label className="block text-xs">Roster driver<select aria-label="Roster driver" required={!revoking} className={driverFieldClass} value={rosterId} onChange={e=>{setRosterId(e.target.value);setVerified('');action.reset();}}><option value="">Select a driver</option>
+                        {driverList.map(d=><option key={d.id} value={String(d.id)}>{d.name} · {d.id}</option>)}</select></label>}
+                    {contractor && <><label className="block text-xs">Contractor company<select aria-label="Contractor company" required={!revoking} className={driverFieldClass} value={companyId} onChange={e=>{setCompanyId(e.target.value);setSelected([]);setMode('selected');setVerified('');action.reset();}}>
+                        <option value="">Select a company</option>{companies.map(c=><option key={c.id} value={String(c.id)}>{c.name} · {c.id}</option>)}</select></label>
+                        {company && !revoking && <><label className="block text-xs">Driver access<select aria-label="Driver access" className={driverFieldClass} value={mode} onChange={e=>{setMode(e.target.value);setVerified('');}}>
+                            <option value="selected">Selected company drivers</option><option value="all">Full company roster</option></select></label>
+                            {mode==='selected' && eligible.map(person=><label key={person.id} className="block text-xs"><input type="checkbox" checked={selected.includes(String(person.id))} onChange={e=>{const id=String(person.id);setSelected(e.target.checked?[...selected,id]:selected.filter(v=>v!==id));setVerified('');}}/> {person.name} · {person.id}</label>)}
+                            <p className="text-xs" aria-label="Company and driver scope"><strong>{company.name}</strong> · {mode==='all'?'Full company roster, including future assignments':'Selected drivers'} · {scoped.length} driver(s){scoped.length>0 && ' · '+scoped.map(p=>p.name).join(', ')}{scopedHelpers.length>0 && ' · Helpers: '+scopedHelpers.map(p=>p.name).join(', ')}</p>
+                        </>}</>}
+                    {revoking && role ? <label className="block text-xs">{contractor?'Company ID':'Roster ID'} to revoke<input required className={driverFieldClass} value={contractor?companyId:rosterId} onChange={e=>{(contractor?setCompanyId:setRosterId)(e.target.value.trim());setVerified('');action.reset();}}/>
+                        <span>For a removed roster entry, enter its saved ID.</span></label> : !revoking && <label className="block text-xs">Pilot email<input required type="email" maxLength={254} autoComplete="off" className={driverFieldClass} value={email} onChange={e=>{setEmail(e.target.value);setVerified('');action.reset();}}/></label>}
+                    <label className="block text-xs"><input type="checkbox" disabled={!valid} checked={verified===reviewKey} onChange={e=>setVerified(e.target.checked?reviewKey:'')}/> {revoking?'Revoke '+(contractor?'Master Contractor':'driver')+' access for '+(subject?.name || (contractor?companyId:rosterId) || 'the selected account')+' at '+locationName+'.':'I verified the email, role and roster access.'}</label>
+                    <button type="submit" disabled={!valid||verified!==reviewKey} className={driverActionClass}>{action.busy?'Saving…':revoking?'Revoke portal access':'Link pilot account'}</button>
+                </fieldset></form><DriverStaffStatus action={action}/>
+            </section>;
+        };
+        const routeDriverCheckedIn = route => Boolean(route?.checkedIn);
+        const driverWorkedTotal = (hours,minutes) => {
+            if(!/^\d+$/.test(hours)||!/^\d{1,2}$/.test(minutes)||Number(minutes)>59)return null;
+            const total=Number(hours)*60+Number(minutes);
+            return Number.isSafeInteger(total) && total<=1440?total:null;
+        };
+        const DriverWorkedTime = ({account,site,date,zone,row,rosterId,ready,call=driverStaffCall}) => {
+            const saved=rosterId && row.driverHoursRosterId===rosterId && Number.isSafeInteger(row.driverWorkedMinutes) && row.driverWorkedMinutes>=0 && row.driverWorkedMinutes<=1440 ? row.driverWorkedMinutes:null;
+            const [editing,setEditing]=useState(false),[hours,setHours]=useState(''),[minutes,setMinutes]=useState('');
+            const permitted=driverPortalAllowed('driverDispatchHours',account);
+            const enabled=permitted && ready && site===ACTIVE_LOCATION && portalSegment(row.id) && date<=new Date().toLocaleDateString('en-CA',{timeZone:zone});
+            const action=useDriverStaffAction(enabled),total=driverWorkedTotal(hours,minutes);
+            const save=workedMinutes=>action.run(async current=>{
+                if(workedMinutes!==null && (!rosterId || workedMinutes!==driverWorkedTotal(hours,minutes)))return;
+                await call('driverDispatchHours',{site,date,routeId:String(row.id),workedMinutes},account.uid,current);
+                if(current())setEditing(false);return workedMinutes===null?'Worked time cleared.':'Worked time saved.';
+            });
+            return <div className="mt-2 border-t border-slate-700 pt-1">
+                <span>Actual worked time · <strong>{saved===null?'Missing':Math.floor(saved/60)+'h '+(saved%60)+'m'}</strong></span>
+                {permitted && <div data-panel-screenshot-ignore="true" data-dashboard-edit-ignore="true">
+                    {!rosterId && <p className="text-xs text-slate-400">Confirm the roster driver in Route Table Edit and save to enter hours.</p>}
+                    {!editing?<button type="button" className="text-xs text-indigo-300 disabled:opacity-50" disabled={!enabled || !rosterId} onClick={()=>{
+                        setHours(saved===null?'':String(Math.floor(saved/60)));setMinutes(saved===null?'0':String(saved%60));setEditing(true);action.reset();
+                    }}>{saved===null?'Enter worked time':'Correct worked time'}</button>:<fieldset disabled={!enabled||action.busy} className="mt-2 space-y-2 text-left">
+                        <div className="grid grid-cols-2 gap-2"><label>Hours<input aria-label="Worked hours" type="number" min="0" max="24" step="1" className={driverFieldClass} value={hours} onChange={e=>setHours(e.target.value)}/></label>
+                            <label>Minutes<input aria-label="Worked minutes" type="number" min="0" max="59" step="1" className={driverFieldClass} value={minutes} onChange={e=>setMinutes(e.target.value)}/></label></div>
+                        {hours && total===null && <p role="alert">Enter whole hours and 0–59 minutes, up to 24 hours total.</p>}
+                        <button type="button" className={driverActionClass} disabled={total===null || !rosterId} onClick={()=>save(total)}>Save worked time</button>
+                        {saved!==null && <button type="button" className="ml-2 text-rose-300" onClick={()=>save(null)}>Clear worked time</button>}
+                        <button type="button" className="ml-2" onClick={()=>{setEditing(false);action.reset();}}>Cancel</button>
+                    </fieldset>}<DriverStaffStatus action={action}/>
+                </div>}
+            </div>;
+        };
+        const driverArrivalOptions = (date,time,zone) => {
+            const wall=date+'T'+time;
+            if (!/^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d$/.test(wall) || !Number.isFinite(Date.parse(wall+'Z'))) return [];
+            return (LOCATION_CLOCKS[zone]?.utcHours || []).map(hours=>new Date(Date.parse(wall+'Z')+hours*3600000).toISOString())
+                .filter(iso=>taskDueInput(iso,zone)===wall);
+        };
+        const DriverArrivalCell = ({account,site,date,zone,row,lists,ready,call=driverStaffCall}) => {
+            const person=routeBoundDriver(lists,row) || (row.driverRosterId==null?driverShareRecipient(lists,row.driver):null);
+            const rosterId=person?String(person.id):null;
+            const arrivalMatches=row.driverArrivalRosterId==null || row.driverArrivalRosterId===rosterId;
+            const etaMatches=row.driverEtaRosterId==null || row.driverEtaRosterId===rosterId;
+            const permitted=driverPortalAllowed('driverDispatchArrival',account),actual=arrivalMatches && row.checkedIn && Number.isFinite(Date.parse(row.driverArrivedAt))?row.driverArrivedAt:'';
+            const enabled=permitted && ready && site===ACTIVE_LOCATION && portalSegment(row.id) && date<=new Date().toLocaleDateString('en-CA',{timeZone:zone});
+            const [editing,setEditing]=useState(false),[time,setTime]=useState(''),[occurrence,setOccurrence]=useState('');
+            const action=useDriverStaffAction(enabled),checked=routeDriverCheckedIn(row);
+            const format=iso=>new Intl.DateTimeFormat('en-US',{timeZone:zone,hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(new Date(iso));
+            const choices=editing?driverArrivalOptions(date,time,zone):[],iso=choices.length===1?choices[0]:choices.includes(occurrence)?occurrence:'';
+            const save=arrivedAt=>action.run(async current=>{
+                if(arrivedAt && Date.parse(arrivedAt)>Date.now())throw new Error('Enter an arrival time that has already passed at this location.');
+                await call('driverDispatchArrival',{site,date,routeId:String(row.id),arrivedAt},account.uid,current);
+                if(current())setEditing(false);return arrivedAt?'Arrival saved.':'Check-in cleared.';
+            });
+            return <div className="min-w-[9rem] whitespace-normal">
+                <div className="grid grid-cols-2 gap-2"><div><span className="block text-slate-400">ETA</span><strong>{(etaMatches && row.driverEta) || '—'}</strong></div>
+                    <div><span className="block text-slate-400">Arrival</span><strong>{actual?format(actual):checked?'Checked in · time unknown':'—'}</strong></div></div>
+                {etaMatches && row.driverEtaNote && <div className="mt-1 break-words text-left" title="Driver ETA note">{row.driverEtaNote}</div>}
+                {permitted && <div data-panel-screenshot-ignore="true" data-dashboard-edit-ignore="true">
+                    {!editing ? <button type="button" disabled={!enabled} className="mt-1 text-xs text-indigo-300 disabled:opacity-50" title={!ready?'Save pending dashboard edits first':undefined} onClick={()=>{
+                        const local=actual?taskDueInput(actual,zone):'';setTime(local.startsWith(date+'T')?local.slice(-5):'');setOccurrence(actual?new Date(Math.floor(Date.parse(actual)/60000)*60000).toISOString():'');setEditing(true);action.reset();
+                    }}>{checked?'Correct arrival':'Enter arrival'}</button> : <fieldset disabled={!enabled||action.busy} className="mt-2 space-y-2 text-left">
+                        <label>Arrival time · {date} · {LOCATION_CLOCKS[zone].short}<input aria-label="Local arrival time" type="time" className={driverFieldClass} value={time} onChange={e=>{setTime(e.target.value);setOccurrence('');action.reset();}}/></label>
+                        {time && !choices.length && <p role="alert">This time does not exist on this date at this location.</p>}
+                        {choices.length===2 && <label>Repeated hour<select aria-label="Repeated hour" className={driverFieldClass} value={occurrence} onChange={e=>setOccurrence(e.target.value)}><option value="">Choose occurrence</option>{choices.map(value=><option key={value} value={value}>{format(value)}</option>)}</select></label>}
+                        <button type="button" className={driverActionClass} disabled={!iso} onClick={()=>save(iso)}>Save arrival</button>
+                        {checked && <button type="button" className="ml-2 text-rose-300" onClick={()=>save(null)}>Clear check-in</button>}
+                        <button type="button" className="ml-2" onClick={()=>{setEditing(false);action.reset();}}>Cancel</button>
+                    </fieldset>}<DriverStaffStatus action={action}/>
+                </div>}
+                <DriverWorkedTime key={JSON.stringify([rosterId,row.driverWorkedMinutes,row.driverHoursRosterId])} account={account} site={site} date={date} zone={zone} row={row} rosterId={rosterId} ready={ready} call={call}/>
+            </div>;
+        };
+        const portalSegment = value => value!=null && /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/.test(String(value));
+        const portalRosterActive = driver => portalSegment(driver?.id) && driver.name && driver.enabled!==false && driver.archived!==true;
+        const uniquePortalRoster = people => {
+            const ids=new Map();
+            for(const person of people || [])ids.set(String(person?.id),(ids.get(String(person?.id)) || 0)+1);
+            return (people || []).filter(p=>portalRosterActive(p) && ids.get(String(p.id))===1);
+        };
+        const contractorMemberships = lists => JSON.stringify(['drivers','helpers'].flatMap(role=>(lists?.[role] || [])
+            .filter(person=>person.contractorId!=null && person.contractorId!=='')
+            .map(person=>JSON.stringify([role,String(person.id),String(person.contractorId)]))).sort());
+        const portalName = value => String(value || '').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
+        const portalNamesMatch = (person,name) => Boolean(portalName(name)) && [person.name,...(person.nameAliases || [])].some(label=>portalName(label)===portalName(name));
+        const portalRosterMatches = (lists,name) => [...(lists.drivers || []),...(lists.helpers || [])].filter(p=>portalNamesMatch(p,name));
+        const routeBoundDriver = (lists,row) => {
+            if(!portalSegment(row.driverRosterId))return null;
+            const matches=(lists.drivers || []).filter(p=>String(p.id)===String(row.driverRosterId));
+            return matches.length===1 && portalRosterActive(matches[0]) && portalNamesMatch(matches[0],row.driver) ? matches[0] : null;
+        };
+        const sameRouteDriver = (a,b) => (a?.driver || '')===(b?.driver || '') && String(a?.driverRosterId ?? '')===String(b?.driverRosterId ?? '');
+        const clearRouteDriverArrival = row => {
+            for(const field of ['driverEta','driverEtaNote','driverEtaRosterId','driverArrivedAt','driverArrivalRosterId','driverWorkedMinutes','driverHoursRosterId'])delete row[field];
+            row.checkedIn=false;
+        };
+        const bindChangedRouteDrivers = (before,rows,lists,choice) => {
+            const prior=new Map((before || []).map(r=>[String(r.id),r]));
+            return rows.map(row=>{
+                const old=prior.get(String(row.id)),explicit=choice && String(row.id)===String(choice.routeId);
+                if(old && !explicit && sameRouteDriver(old,row))return row;
+                const next={...row};
+                delete next.driverRosterId;
+                if(explicit){
+                    delete next.driverAssignmentNeedsReview;
+                    const selected=(lists.drivers || []).filter(p=>String(p.id)===choice.rosterId);
+                    if(choice.rosterId && (selected.length!==1 || !portalRosterActive(selected[0])))throw new Error('Choose an active driver with a unique roster ID.');
+                    next.driver=choice.rosterId?selected[0].name:'';
+                    if(choice.rosterId)next.driverRosterId=choice.rosterId;
+                } else {
+                    const matches=portalRosterMatches(lists,next.driver),person=matches[0];
+                    if(matches.length===1 && lists.drivers?.includes(person) && portalRosterActive(person) && (lists.drivers || []).filter(p=>String(p.id)===String(person.id)).length===1)
+                        next.driverRosterId=String(person.id);
+                }
+                if (old && ((old.driverRosterId!=null ? String(old.driverRosterId)!==String(next.driverRosterId ?? '') : portalName(old.driver)!==portalName(next.driver) || portalRosterMatches(lists,old.driver).length>1) ||
+                    [old.driverArrivalRosterId,old.driverEtaRosterId,old.driverHoursRosterId].some(id=>id!=null && String(id)!==String(next.driverRosterId ?? ''))))clearRouteDriverArrival(next);
+                return next;
+            });
+        };
+        const validateRouteDriverChoices = (before,rows,lists) => {
+            const prior=new Map((before || []).map(row=>[String(row.id),row]));
+            for(const row of rows || []){
+                if(row.driverAssignmentNeedsReview)throw new Error('The saved driver assignment for '+(row.serviceUnit || row.route || row.id)+' changed. Select the current driver in the Route Table.');
+                if(sameRouteDriver(prior.get(String(row.id)),row))continue;
+                if((row.driverRosterId!=null || portalRosterMatches(lists,row.driver).length>1) && !routeBoundDriver(lists,row))
+                    throw new Error('Select the roster driver for '+(row.serviceUnit || row.route || row.driver)+' in the Route Table before saving.');
+            }
+        };
+        const RouteDriverPicker = ({row,drivers,onChoose,disabled}) => {
+            const bound=routeBoundDriver({drivers},row);
+            return <select disabled={disabled} aria-label={'Roster driver for '+(row.serviceUnit || row.route || row.id)} className="w-full min-w-[8rem] rounded border border-slate-600 bg-slate-900 p-1 text-xs text-white" value={bound?String(bound.id):''} onChange={e=>onChoose(e.target.value==='!clear'?'':e.target.value)}>
+                <option value="" disabled>{row.driverAssignmentNeedsReview?'Assignment changed · confirm driver':row.driver ? row.driver+' · confirm roster driver' : 'Select driver'}</option>
+                {uniquePortalRoster(drivers).map(person=><option key={person.id} value={String(person.id)}>{person.name} · {person.id}</option>)}
+                <option value="!clear">Unassigned</option>
+            </select>;
+        };
+        const reconcileRouteDriverEdit = (before,local,remote,merged,saving=false) => {
+            if(saving && local?.driverAssignmentNeedsReview)throw new Error('Confirm the changed driver assignment in the Route Table before saving.');
+            if(!local || !before || sameRouteDriver(before,local))return merged;
+            if(remote && !sameRouteDriver(before,remote) && !sameRouteDriver(remote,local)){
+                if(saving)throw new Error('The saved driver assignment for '+(local.serviceUnit || local.route || local.id)+' changed. Reopen the Route Table and confirm the current driver.');
+                const conflict={...merged,driver:remote.driver,driverAssignmentNeedsReview:true};
+                delete conflict.driverRosterId;clearRouteDriverArrival(conflict);
+                return conflict;
+            }
+            const next={...merged,driver:local.driver};
+            if(local.driverRosterId==null)delete next.driverRosterId;else next.driverRosterId=local.driverRosterId;
+            if(remote && !sameRouteDriver(remote,local) && !local.checkedIn && !local.driverArrivedAt &&
+                (portalName(remote.driver)!==portalName(local.driver) || (remote.driverRosterId!=null && String(remote.driverRosterId)!==String(local.driverRosterId ?? ''))))
+                clearRouteDriverArrival(next);
+            return next;
+        };
+        const driverShareRecipient = (lists,name,id,confirmed=false) => {
+            const people=[...(lists.drivers || []),...(lists.helpers || [])];
+            const matches=id!=null && id!=='' ? people.filter(p=>String(p.id)===String(id)) : portalRosterMatches(lists,name);
+            const person=matches[0];
+            if(matches.length!==1 || !lists.drivers?.includes(person) || !portalRosterActive(person) || !portalNamesMatch(person,name)
+                || people.filter(p=>String(p?.id)===String(person.id)).length!==1)return null;
+            return id!=null && id!=='' || confirmed || person.nameAliases?.some(alias=>portalName(alias)===portalName(name)) ? person : null;
+        };
+        const customerSourceId = (row,feedback) => [row.id,row.orderNum].find(id=>portalSegment(id) && feedback.filter(other=>[other.id,other.orderNum].some(v=>v!=null && String(v)===String(id))).length===1);
+        const bindStaffDriverCall = (lists,call,selectedId) => {
+            const next={...call};
+            for(const field of ['driverRosterId','metricRosterId','rosterId','metricNameConfirmed'])delete next[field];
+            const driver=driverShareRecipient(lists,next.driver,selectedId,true);
+            if(driver)next.driverRosterId=String(driver.id);
+            return next;
+        };
+        const driverCustomerRecipient = (row,feedback,lists) => {
+            if (!row?.id || !String(row.orderNum||'').trim() || !String(row.comment||'').trim() || !FeedbackWorkbookImport.dateKey(row.date)) return null;
+            if (feedback.filter(other=>String(other.id)===String(row.id)).length!==1) return null;
+            if(!customerSourceId(row,feedback))return null;
+            const recipient = item=>{
+                const ids=[item.driverRosterId,item.metricRosterId,item.rosterId].filter(id=>id!=null && id!=='').map(String);
+                return new Set(ids).size>1 ? null : driverShareRecipient(lists,metricsPersonName(item),ids[0],item.metricNameConfirmed===true);
+            };
+            const driver=recipient(row);
+            if (!driver) return null;
+            const order=item=>String(item.orderNum || '').trim().toUpperCase();
+            if (feedback.some(other=>order(other)===order(row) && recipient(other)?.id!==driver.id)) return null;
+            return driver;
+        };
+        const DriverFeedbackShare = ({account,site,date,sourceId,driver,kind,ready,call=driverStaffCall}) => {
+            const [open,setOpen]=useState(false),[text,setText]=useState('');
+            const permitted=driverPortalAllowed('driverShareFeedback',account,kind);
+            const enabled=Boolean(permitted && ready && site===ACTIVE_LOCATION && portalSegment(driver?.id) && portalSegment(sourceId));
+            const action=useDriverStaffAction(enabled);
+            if(!permitted || !driver || !portalSegment(sourceId))return null;
+            const submit=e=>{e.preventDefault();const message=text.normalize('NFKC').trim();if(!message)return;
+                action.run(async current=>{
+                    if (/[<>@\p{Cc}\p{Cf}]|https?:\/\/|www\.|\b(?:[a-z0-9-]+\.)+(?:com|org|net|edu|io)\b|(?:\d[\s().+-]*){7}|\b\d{1,6}\s+[\p{L}\d.' -]{1,55}\b(?:street|st|road|rd|avenue|ave|boulevard|blvd|lane|ln|drive|dr|court|ct|way|circle|cir)\b|\b(?:customer (?:name|address|phone|email)|(?:gate|door|access) code|order (?:number|no\b|#)|manager(?:'s)? note|private note|internal only|confidential)\b|\b(?:SO|RMA)[\s#-]*\d{3,}/iu.test(message))
+                        throw new Error('Remove contact details, links and order identifiers from the driver-facing text.');
+                    await call('driverShareFeedback',{site,rosterId:String(driver.id),kind,text:message,date,sourceId:String(sourceId)},account.uid,current);
+                    if(current()){setOpen(false);setText('');}return 'Shared with '+driver.name+'.';
+                });
+            };
+            return <div data-panel-screenshot-ignore="true" data-dashboard-edit-ignore="true" className="mt-2 whitespace-normal text-left">
+                {!open ? <button type="button" disabled={!enabled} className="text-xs font-bold text-indigo-300 disabled:opacity-50" onClick={()=>{action.reset();setOpen(true);}}>Share {kind==='customer'?'feedback':'coaching'} with {driver.name}</button> :
+                    <form onSubmit={submit}><fieldset disabled={!enabled||action.busy} className="space-y-2 rounded border border-slate-600 bg-slate-800 p-3">
+                        <label className="block text-xs font-bold">Driver-facing message for {driver.name}<textarea required maxLength={600} rows={3} className={driverFieldClass} value={text} onChange={e=>{setText(e.target.value);action.reset();}}/></label>
+                        <p className="text-xs text-slate-300">Write only what this driver should see. Omit customer names, addresses, contact details and private notes.</p>
+                        <button type="submit" className={driverActionClass} disabled={!text.trim()}>{action.busy?'Sharing…':'Share with driver'}</button>
+                        <button type="button" className="ml-3 text-xs" onClick={()=>{setOpen(false);setText('');action.reset();}}>Cancel</button>
+                    </fieldset></form>}<DriverStaffStatus action={action}/>
+            </div>;
+        };
 
         const surveyNumber = value => {
             if (value == null || !['number','string'].includes(typeof value) || String(value).trim() === '') return null;
@@ -19671,9 +20236,13 @@ function LeadershipAccessPage(){
         };
 
         const metricsPersonName = row => [row.firstName,row.lastName].filter(Boolean).join(' ').trim();
+        const confirmedMetricSpellings = row => row.metricNameConfirmed
+            ? [...new Set([row.metricReportName,...(Array.isArray(row.metricReportAliases) ? row.metricReportAliases : [])].filter(Boolean))]
+            : [];
         const createMetricsPeople = (master, history, nameMappings, location, throughDate, currentTracker) => {
             const labels = new Map(), roster = new Set(), candidates = new Set(), routes = new Set(), partners = new Map();
             const aliases = new Map(), corrections = new Map(), overrides = new Map(), reportIds = new Map();
+            const confirmedNames = new Set(), confirmedReports = new Map(), duplicateRosterNames = new Set();
             const remember = (value, preferred = false) => {
                 const label = String(value || '').trim().replace(/\s+/g,' '), key = normalizeContactNameKey(label);
                 if (key && (preferred || !labels.has(key))) labels.set(key,label);
@@ -19687,11 +20256,21 @@ function LeadershipAccessPage(){
             };
             const learn = tracker => {
                 for (const tab of ['wtd','mtd']) for (const row of tracker?.[tab] || []) {
-                    if (row.metricNameConfirmed && row.metricReportName) link(corrections,row.metricReportName,metricsPersonName(row));
+                    if (row.metricNameConfirmed) {
+                        const target=remember(metricsPersonName(row));
+                        confirmedNames.add(target);
+                        for (const spelling of confirmedMetricSpellings(row)) {
+                            link(corrections,spelling,metricsPersonName(row));
+                            const key=normalizeContactNameKey(spelling);
+                            if (!confirmedReports.has(key)) confirmedReports.set(key,new Set());
+                            confirmedReports.get(key).add(target);
+                        }
+                    }
                     if (row.metricDriverKey && (row.metricNameConfirmed || row.metricReportName)) {
                         const name=remember(metricsPersonName(row));
-                        if (!reportIds.has(row.metricDriverKey)) reportIds.set(row.metricDriverKey,new Set());
-                        if (name) reportIds.get(row.metricDriverKey).add(name);
+                        const id=String(row.metricDriverKey).trim();
+                        if (!reportIds.has(id)) reportIds.set(id,new Set());
+                        if (name) reportIds.get(id).add(name);
                     }
                 }
             };
@@ -19710,6 +20289,7 @@ function LeadershipAccessPage(){
             for (const person of [...(master?.drivers || []), ...(master?.helpers || [])]) {
                 const key=remember(person?.name,true);
                 if (!key) continue;
+                if (roster.has(key)) duplicateRosterNames.add(key);
                 roster.add(key);
                 for (const alias of person.nameAliases || []) link(aliases,alias,person.name);
             }
@@ -19735,6 +20315,37 @@ function LeadershipAccessPage(){
                 return key ? null : '';
             };
             const full = key => key && !/\d/.test(key) && key.split(' ').filter(word=>word.length>1).length>=2;
+            // Imports only trust an exact directory name or an explicit link. Fuzzy results are suggestions.
+            const importTargets = new Set([...roster,...confirmedNames,...[...routes].filter(full)]);
+            for (const links of [aliases,corrections,overrides]) for (const targets of links.values())
+                for (const key of targets) importTargets.add(key);
+            for (const label of localAliases.values()) importTargets.add(remember(label));
+            const importName = value => {
+                let key=normalizeContactNameKey(value);
+                // A report-specific decision can disambiguate a nickname used by several contacts.
+                // Competing decisions in shared reports always require review again.
+                const confirmed=confirmedReports.get(key);
+                if (confirmed) {
+                    if (confirmed.size!==1 || duplicateRosterNames.has(key)) return null;
+                    const target=confirmed.values().next().value;
+                    if (duplicateRosterNames.has(target) || (target!==key && roster.has(key))) return null;
+                    const listed=new Set([...(aliases.get(key)||[]),...(overrides.get(key)||[])]);
+                    if (target!==key && listed.size && !listed.has(target)) return null;
+                    return labels.get(target) || '';
+                }
+                const visited=new Set();
+                while (key && !visited.has(key)) {
+                    visited.add(key);
+                    const targets=new Set([...(aliases.get(key)||[]),...(corrections.get(key)||[]),...(overrides.get(key)||[])]);
+                    if (localAliases.has(key) && !roster.has(key)) targets.add(normalizeContactNameKey(localAliases.get(key)));
+                    if (duplicateRosterNames.has(key) || targets.size>1 || (targets.size && (roster.has(key)||confirmedNames.has(key)))) return null;
+                    if (!targets.size) return importTargets.has(key) ? labels.get(key) : '';
+                    key=targets.values().next().value;
+                }
+                return null;
+            };
+            const importChoices=[...importTargets].filter(key=>key && !duplicateRosterNames.has(key)).map(key=>labels.get(key)).sort((a,b)=>a.localeCompare(b));
+            const importIdTargets = row => [...(reportIds.get(row.metricDriverKey) || [])].map(key=>normalizeContactNameKey(importName(key) || key));
             const canonicalRoster = new Set();
             for (const name of roster) {
                 const key=confirmedKey(name);
@@ -19748,6 +20359,7 @@ function LeadershipAccessPage(){
             const workedTogether = (key,target) => [...(partners.get(key) || [])].some(other=>confirmedKey(other)===target);
             const resolve = value => {
                 const raw=normalizeContactNameKey(value);
+                if (confirmedNames.has(raw)) return labels.get(raw);
                 if (cache.has(raw)) return cache.get(raw);
                 const key=confirmedKey(raw);
                 let target=key;
@@ -19761,7 +20373,7 @@ function LeadershipAccessPage(){
                 return label;
             };
             const idMatch = row => {
-                const targets=reportIds.get(row.metricDriverKey);
+                const targets=reportIds.get(String(row.metricDriverKey ?? '').trim());
                 if (!targets || row.metricNameConfirmed) return undefined;
                 if (targets.size!==1) return null;
                 const key=targets.values().next().value, linked=resolve(key) || labels.get(key);
@@ -19772,8 +20384,7 @@ function LeadershipAccessPage(){
             const format = row => {
                 const source=metricsPersonName(row);
                 if (row.metricNameConfirmed) {
-                    const target=confirmedKey(source);
-                    if (!target || target===normalizeContactNameKey(source)) return row;
+                    if (confirmedNames.has(normalizeContactNameKey(source))) return row;
                 }
                 const idName=idMatch(row);
                 const label=idName===undefined ? resolve(source) : idName;
@@ -19784,11 +20395,13 @@ function LeadershipAccessPage(){
                 return {...row,firstName:parts.slice(0,split).join(' '),lastName:parts.slice(split).join(' '),metricReportName:row.metricReportName || source};
             };
             const needsReview = row => {
+                if (row.metricNameConfirmed) return false;
                 if (!candidates.size) return false;
                 const byId=idMatch(row);
                 return !(byId===undefined ? resolve(metricsPersonName(row)) : byId);
             };
-            return {resolve, format, idMatch, needsReview, confirmedKey, workedTogether, roster:canonicalRoster};
+            return {resolve, format, idMatch, needsReview, confirmedKey, workedTogether, roster:canonicalRoster,
+                importName, importChoices, importIdTargets, duplicateRosterNames, importRoster:roster};
         };
 
         // November 16–22 was already paid. Keep its original calculation and those of earlier weeks.
@@ -19843,6 +20456,7 @@ function LeadershipAccessPage(){
             const personKey=people.confirmedKey;
             const rawKeys=metrics.map(row=>normalizeContactNameKey(metricsPersonName(row)));
             const metricKeys=metrics.map(row=>{
+                if (row.metricNameConfirmed) return normalizeContactNameKey(metricsPersonName(row));
                 if (people.idMatch(row)===null) return '';
                 const label=metricsPersonName(people.format(row));
                 return people.resolve(label)===null ? '' : normalizeContactNameKey(label);
@@ -19889,7 +20503,7 @@ function LeadershipAccessPage(){
                 if (!key || names.has(key)) return key;
                 return findSurveyNameMatch(key, names);
             };
-            const keys = metricKeys.map(lookup);
+            const keys = metricKeys.map((key,i)=>metrics[i].metricNameConfirmed ? key : lookup(key));
             const claims = new Map(), exactClaims = new Map();
             keys.forEach((key,i)=>{
                 if (!key) return;
@@ -19948,6 +20562,50 @@ function LeadershipAccessPage(){
             } else rate = surveys / recordedStops * 100;
             return {rate,reason,surveys,recordedStops};
         };
+        const ChecklistHistoryEntries = ({date, group, label, locationName}) => {
+            const [result,setResult] = useState({message:'Loading history…'});
+            useEffect(() => {
+                let active = true;
+                const records = query(collection(db,'artifacts',appId,'public','data','auditEvents'),
+                    where('collection','==','dailyRecaps'), where('recordId','==',date));
+                const unsubscribe = onSnapshot(records,{includeMetadataChanges:true},snapshot => {
+                    if (!active) return;
+                    if (snapshot.metadata.fromCache) {
+                        setResult({message:'Waiting for a connection to verify history…'});
+                        return;
+                    }
+                    const events = snapshot.docs.filter(doc => !doc.metadata.hasPendingWrites).map(doc => ({...doc.data(),id:doc.id}));
+                    setResult({rows:checklistHistoryRows(events,date,group,label)});
+                },error => {
+                    if (active) setResult({message:error.code === 'permission-denied' ? 'Access to this history is unavailable.'
+                        : 'History could not load. Close and reopen History to retry.'});
+                });
+                return () => { active = false; unsubscribe(); };
+            },[date,group,label]);
+            const clock = new Intl.DateTimeFormat('en-US',{timeZone:ACTIVE_LOCATION_TIME_ZONE,year:'numeric',month:'short',day:'numeric',
+                hour:'numeric',minute:'2-digit',second:'2-digit',timeZoneName:'short'});
+            return <div className="mt-1 rounded-lg border border-slate-700 bg-slate-900/50 p-3 text-left text-sm font-normal normal-case tracking-normal">
+                <p className="font-semibold text-slate-200">{locationName} · {activityDateLabel(date)}</p>
+                {result.rows?.length ? <ol aria-label="Saved checklist changes, newest first" className="mt-2 max-h-64 space-y-2 overflow-y-auto">
+                    {result.rows.map(row => <li key={row.id} className="border-t border-slate-700 pt-2">
+                        <p className="font-semibold text-slate-100">{checklistStatusName(row.before)} → {checklistStatusName(row.after)}</p>
+                        <p className="break-words text-slate-300">{row.actor} · {row.time == null ? 'Time not recorded'
+                            : <time dateTime={new Date(row.time).toISOString()}>{clock.format(row.time)}</time>}</p>
+                    </li>)}
+                </ol> : <p role="status" className="mt-1 text-slate-300">{result.message || 'No verified status changes for this item.'}</p>}
+            </div>;
+        };
+        const ChecklistHistory = ({displayLabel,...scope}) => {
+            const [open,setOpen] = useState(false);
+            const id = React.useId();
+            return <div className="mt-1 text-left" data-dashboard-edit-ignore="true" data-html2canvas-ignore="true" data-panel-screenshot-ignore="true">
+                <button type="button" className="inline-flex items-center gap-1 rounded px-1 py-1.5 text-xs font-semibold normal-case tracking-normal text-slate-300 hover:text-white"
+                    aria-label={'History for ' + displayLabel} aria-expanded={open} aria-controls={id} onClick={() => setOpen(value => !value)}>
+                    <History aria-hidden="true" className="h-4 w-4"/> History
+                </button>
+                <div id={id} hidden={!open}>{open && <ChecklistHistoryEntries {...scope}/>}</div>
+            </div>;
+        };
         const SurveyResponseBar = ({count, stops, period, total = false}) => {
             const {rate,reason,surveys} = getSurveyResponse(count,stops);
             return <span className={'response-meter ' + surveyCountTone(surveys, period, total)} title={reason}>
@@ -19955,6 +20613,38 @@ function LeadershipAccessPage(){
                 <span className="response-value" aria-label={rate === null ? reason : undefined}>{formatMetricScore(rate,'%')}</span>
             </span>;
         };
+        function FoldMetrics({rows, totals, period, people, stops, scoreColor}) {
+            const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width:599px)').matches);
+            useEffect(() => {
+                const query = window.matchMedia('(max-width:599px)');
+                const update = () => setNarrow(query.matches);
+                query.addEventListener('change', update);
+                update();
+                return () => query.removeEventListener('change', update);
+            }, []);
+            if (!narrow) return null;
+            return <section className="fold-metrics" data-panel-screenshot-ignore="true" aria-label={period.toUpperCase()+' driver metrics'}>
+                {stops?.missingDays > 0 && <p className="p-3 text-xs">Stops and response rates are pending route data for {stops.missingDays} {stops.missingDays === 1 ? 'day' : 'days'} in this reporting period.</p>}
+                {rows.length === 0 ? <p className="p-4 text-sm">No {period.toUpperCase()} data available.</p> : <>
+                    <div className="fold-metrics-head"><span>Driver</span><span className="fold-metrics-number">Surveys</span><span className="fold-metrics-number">Response rate</span></div>
+                    {rows.map((row,index) => {
+                        const name = people?.format(row) || row;
+                        const driverStops = stops?.byRow[index];
+                        const exchange = driverExchangeRate(row,driverStops);
+                        return <details key={row.id || [row.firstName,row.lastName,index].join('|')}>
+                            <summary><span className="fold-metrics-name">{name.firstName} {name.lastName}{stops && people?.needsReview(row) && <small>Check name</small>}</span>
+                                <span className={'fold-metrics-number '+surveyCountClass(row.surveyCnt,period)} aria-label={(surveyNumber(row.surveyCnt) ?? 0)+' surveys'}>{surveyNumber(row.surveyCnt) ?? 0}</span>
+                                <SurveyResponseBar count={row.surveyCnt} stops={driverStops} period={period}/></summary>
+                            <dl><div><dt>Stops</dt><dd>{driverStops ?? 0}</dd></div>
+                                {[['Survey average','surveyAvg',row.surveyAvg,''],['On-time delivery','onTime',row.onTime,'%'],['Completion','completion',row.completion,'%'],['Exchange','exchange',exchange,'%']].map(([label,key,value,suffix]) =>
+                                    <div key={key}><dt>{label}</dt><dd className={scoreColor(key,value,period)}>{formatMetricScore(value,suffix)}</dd></div>)}
+                            </dl>
+                        </details>;
+                    })}
+                    {totals && <div className="fold-metrics-total"><span>Grand Total<small>{stops?.total ?? 0} stops</small></span><span className="fold-metrics-number">{surveyNumber(totals.surveyCnt) ?? 0}</span><SurveyResponseBar count={totals.surveyCnt} stops={stops?.total} period={period} total/></div>}
+                </>}
+            </section>;
+        }
         const App = () => {
             const [user, setUser] = useState(null);
             const [dashboardTheme,setDashboardTheme] = useDashboardTheme();
@@ -20195,10 +20885,11 @@ function LeadershipAccessPage(){
             const [localRouteAssignmentEdit, setLocalRouteAssignmentEdit] = useState(null);
             const driverAssignmentAlertRef = useRef(null);
             useEffect(() => { setLocalRouteAssignmentEdit(null); }, [user?.uid, activeDate, isEditMode]);
-            const applyLocalRouteTableChange = nextRows => {
+            const applyLocalRouteTableChange = (nextRows,driverChoice) => {
                 if (!user || !isEditing || activeTab !== 'routes' || routesSubTab !== 'table' || !canEditSection('routes') || isLoading) return;
                 const token = crypto.randomUUID();
-                const auditedRows = markUniformAuditChanges(data.routeTable, normalizeRouteTablePrefixes(numberRouteRows(nextRows)));
+                const boundRows=bindChangedRouteDrivers(data.routeTable,nextRows,masterSnapshotRef.current,driverChoice);
+                const auditedRows = markUniformAuditChanges(data.routeTable, normalizeRouteTablePrefixes(numberRouteRows(boundRows)));
                 setLocalRouteAssignmentEdit(previous => createLocalRouteAssignmentEdit(previous, data.routeTable, auditedRows, user.uid, activeDate, token));
                 setData(previous => ({ ...previous, routeTable: auditedRows }));
             };
@@ -20227,6 +20918,9 @@ function LeadershipAccessPage(){
             const [newBonusDriver, setNewBonusDriver] = useState({ firstName: '', lastName: '' });
             const [editingWtdIdx, setEditingWtdIdx] = useState(null);
             const [editingMetricsRow, setEditingMetricsRow] = useState(null);
+            const [metricsRosterAccount,setMetricsRosterAccount]=useState(''),[metricsBonusScope,setMetricsBonusScope]=useState('');
+            const metricsImportBaselines=useRef({});
+            useEffect(()=>{metricsImportBaselines.current={};},[activeDate,user?.uid,isEditMode]);
             useEffect(() => { setEditingMetricsRow(null); }, [metricsSubTab, activeDate, isEditMode, user?.uid]);
             const isMetricRowEditing = index => isEditing && editingMetricsRow?.tab === metricsSubTab && editingMetricsRow.index === index;
             const saveMetricsSort = rules => {
@@ -20626,7 +21320,7 @@ function LeadershipAccessPage(){
                     authorUid: current.uid,
                     timestamp,
                     noteType: 'driver-call',
-                    driverCall,
+                    driverCall:bindStaffDriverCall(masterLists,driverCall),
                     replies: []
                 });
                 setData(nd);
@@ -20685,6 +21379,7 @@ function LeadershipAccessPage(){
                 if (noteIndex < 0) return;
                 if (!nd.shiftNotes[noteIndex].driverCall) nd.shiftNotes[noteIndex].driverCall = { route: '', stopNumber: '', driver: '', note: '' };
                 nd.shiftNotes[noteIndex].driverCall[field] = field === 'route' ? String(value).toUpperCase() : String(value);
+                if(field==='driver' || field==='driverRosterId')nd.shiftNotes[noteIndex].driverCall=bindStaffDriverCall(masterLists,nd.shiftNotes[noteIndex].driverCall,field==='driverRosterId'?String(value):undefined);
                 if(isRouteStatusCall(nd.shiftNotes[noteIndex].driverCall))Object.assign(nd.shiftNotes[noteIndex].driverCall,{routeStatusUpdatedAt:new Date().toISOString(),routeStatusUpdatedBy:getCurrentShiftUser().name,routeStatusUpdatedByUid:user.uid});
                 nd.shiftNotes[noteIndex].text = formatDriverCallText(nd.shiftNotes[noteIndex].driverCall);
                 setData(nd);
@@ -21040,6 +21735,10 @@ function LeadershipAccessPage(){
                     setAccountDraft(null); setPasswordResetDraft(null); setShowEnteredPasswords(false); setUserToDelete(null); setShowDeletedUsers(false); setAuditEvents([]); setImportedBackup(null); setRestorePreview(null);
                     setIsTeamTasksOpen(false); setTaskDraft(null); setTeamTasks([]); setTaskReadIds([]);
                     if (firebaseUser) {
+                        if (firebaseUser.uid.startsWith('drv_')) {
+                            setUser(null);setAuthReady(true);setIsLoading(false);
+                            setAuthError('Open the Android app to sign in to your portal.');return;
+                        }
                         if(isMasterAdminEmail(firebaseUser.email)&&!isOwnerAccount(firebaseUser)){
                             setUser(null);setAuthReady(true);setIsLoading(false);
                             setAuthError('This owner email is reserved for your two approved Firebase sign-in accounts. Sign in with the existing approved account; this account ID does not match.');
@@ -21259,7 +21958,8 @@ function LeadershipAccessPage(){
                     });
 
                     const masterRef = doc(db, 'artifacts', appId, 'public', 'data', 'config', 'masterLists');
-                    const unsubscribeMaster = onSnapshot(masterRef, (docSnap) => {
+                    const unsubscribeMaster = onSnapshot(masterRef, {includeMetadataChanges:true}, (docSnap) => {
+                        setMetricsRosterAccount(docSnap.metadata.fromCache ? '' : user.uid);
                         setManagerNoteTeamLoaded(true);
                         ownerControlPolicyEnabled=docSnap.exists()&&docSnap.data().ownerControlVersion===1;setOwnerPolicyEnabled(ownerControlPolicyEnabled);
                         delegatedAdministrationEnabled=docSnap.exists()&&docSnap.data().delegatedAdministrationVersion===1;setAdminFeatureEnabled(delegatedAdministrationEnabled);
@@ -21289,7 +21989,8 @@ function LeadershipAccessPage(){
 
                     const bonusBoundaries = getBonusWeekBoundaries(activeDate);
                     const bonusDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'weeklyBonuses', bonusBoundaries.mondayStr);
-                    const unsubscribeBonus = onSnapshot(bonusDocRef, (docSnap) => {
+                    const unsubscribeBonus = onSnapshot(bonusDocRef, {includeMetadataChanges:true}, (docSnap) => {
+                        setMetricsBonusScope(docSnap.metadata.fromCache ? '' : user.uid+'|'+bonusBoundaries.mondayStr);
                         if (docSnap.exists()) {
                             const bd = docSnap.data();
                             if (!bd.hiddenDrivers) bd.hiddenDrivers = [];
@@ -21650,8 +22351,12 @@ function LeadershipAccessPage(){
                 try {
                     let currentUid ="local";
                     if(auth && auth.currentUser) currentUid = auth.currentUser.uid;
-                    const dataToSave = normalizeMetricsNameData(withAutoRouteMetrics(isEditing&&activeTab==='routes'&&routesSubTab==='table'?{...data,routeTable:normalizeRouteHOSRows(normalizeRouteCubeRows(data.routeTable),{strict:true})}:data, { syncUniformCount: canEditSection('overview') }));
-                    const baseline = dailySnapshotRef.current.date === activeDate ? dailySnapshotRef.current.data : dataToSave;
+                    const savedBaseline = dailySnapshotRef.current.date === activeDate ? dailySnapshotRef.current.data : null;
+                    const otherSections = recap => ({...recap,metricsTracker:null,shiftNotes:recap?.shiftNotes || [],routeTable:recap?.routeTable || []});
+                    const metricsOnly = savedBaseline && Object.keys(metricsImportBaselines.current).length>0 && !describeSavedChanges(otherSections(savedBaseline),otherSections(data)).length;
+                    const dataToSave = normalizeMetricsNameData(metricsOnly ? data : withAutoRouteMetrics(isEditing&&activeTab==='routes'&&routesSubTab==='table'?{...data,routeTable:normalizeRouteHOSRows(normalizeRouteCubeRows(data.routeTable),{strict:true})}:data, { syncUniformCount: canEditSection('overview') }));
+                    const baseline = savedBaseline || dataToSave;
+                    validateRouteDriverChoices(baseline?.routeTable,dataToSave.routeTable,masterSnapshotRef.current);
                     let invalidCallNote=null;
                     const callValidationError=validateChangedDriverCalls(dataToSave.shiftNotes,baseline?.shiftNotes,note=>invalidCallNote=note);
                     if(callValidationError)throw Object.assign(new Error(callValidationError),{shiftNoteId:invalidCallNote?.id});
@@ -21659,7 +22364,7 @@ function LeadershipAccessPage(){
                 
                     const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'dailyRecaps', activeDate);
                     await saveDailyRecapDocument(docRef, { ...dataToSave, lastUpdatedBy: userName || currentUid,
-                        lastUpdatedAt: new Date().toISOString() }, baseline);
+                        lastUpdatedAt: new Date().toISOString() }, baseline,metricsImportBaselines.current,metricsOnly);
 
                     if (canEditSection('bonus') && bonusDirtyRef.current) {
                         const bonusBoundaries = getBonusWeekBoundaries(activeDate);
@@ -21799,7 +22504,7 @@ function LeadershipAccessPage(){
                 if (!text) return;
                 if (e.target) e.target.value ="Processing data...";
 
-                const rows = text.split(/\r?\n/).map(r => r.trim()).filter(r => r);
+                const rows = text.split(/\r?\n/).filter(r => r.trim());
                 const parsedRoutes = [];
 
                 for (const row of rows) {
@@ -21854,13 +22559,13 @@ function LeadershipAccessPage(){
                 setTimeout(() => setRoutePasteFeedback(''), 5000);
             };
 
-            const handleImportMetrics = report => {
-                if(!isEditing||activeTab!=='metrics'||!['wtd','mtd','feedback'].includes(metricsSubTab)||!canEditSection('metrics'))throw new Error('Enter Edit mode in Metrics to import a report.');
-                if(metricsSubTab==='feedback'&&!routeWindowHistoryLoaded)throw new Error('Saved Feedback history is still loading. Wait a moment, then import again.');
-                const result=metricsSubTab==='feedback'?FeedbackWorkbookImport.apply(data,report,{history:historyData,date:activeDate}):MetricsWorkbookImport.apply(data,metricsSubTab,report,metricsPeople);
+            const handleImportFeedback = report => {
+                if(!isEditing||activeTab!=='metrics'||metricsSubTab!=='feedback'||!canEditSection('metrics'))throw new Error('Enter Edit mode in Feedback to import a report.');
+                if(!routeWindowHistoryLoaded)throw new Error('Saved Feedback history is still loading. Wait a moment, then import again.');
+                const result=FeedbackWorkbookImport.apply(data,report,{history:historyData,date:activeDate});
                 setData(result.data);setEditingMetricsRow(null);return result;
             };
-            const handlePasteMetrics = (e) => {
+            const handlePasteFeedback = (e) => {
                 e.preventDefault();
                 const text = e.clipboardData?.getData('text/plain') || '';
                 if (!text) return;
@@ -21929,88 +22634,6 @@ function LeadershipAccessPage(){
                     return; 
                 }
 
-                const mRows = text.split(/\r?\n/).filter(r => r.trim()).map(line=>line.split('\t').map(c=>c.trim()));
-                const mParsedData = [];
-                const headerRow=mRows.find(cols=>Object.values(MetricsWorkbookImport.columns(cols)).every(i=>i>=0));
-                const namedColumns=headerRow && MetricsWorkbookImport.columns(headerRow);
-                const driverKeyColumn=headerRow ? headerRow.findIndex(value=>value.toLowerCase().replace(/[^a-z0-9]/g,'')==='driverkey') : -1;
-                const parseNum = val => metricScoreNumber(String(val ?? '').trim().replace(/,/g,'').replace(/%$/,''));
-                let foundTotals = null;
-
-                for (const cols of mRows) {
-                    if (cols===headerRow) continue;
-                    const rawStr = cols.join('\t').toLowerCase();
-                    
-                    if (rawStr.includes('minimum target') || rawStr.includes('driverkey') || rawStr.includes('max. driver')) continue;
-
-                    const labeledTotal = cols.some(cell=>/^(?:grand\s+)?total$/i.test(cell));
-                    const unnamedTotal = !cols[0] && !cols[1] && cols.slice(2).some(cell=>parseNum(cell)!==null);
-                    if (labeledTotal || unnamedTotal) {
-                        const fields = ['surveyCnt','surveyAvg','onTime','completion','exchange'];
-                        const totalStart = Math.max(0,cols.length-fields.length);
-                        foundTotals = Object.fromEntries(fields.map((field,i)=>{
-                            const value = parseNum(cols[namedColumns?.[field] ?? (totalStart+i)]);
-                            return [field, field === 'surveyCnt' ? value ?? 0 : value];
-                        }));
-                        continue;
-                    }
-
-                    if (cols.length < 4) continue;
-
-                    const offset = driverKeyColumn===0 || /^\d+/.test(cols[0]) ? 0 : -1;
-
-                    const firstName = cols[namedColumns?.firstName ?? (1 + offset)] || '';
-                    const lastName = cols[namedColumns?.lastName ?? (2 + offset)] || '';
-                    if (!firstName && !lastName) continue;
-
-                    const exchangeCell = cols[namedColumns?.exchange ?? (7 + offset)];
-                    const exchange = parseNum(exchangeCell);
-                    mParsedData.push({
-                        id: Date.now().toString() + Math.random().toString(36).substr(2, 5),
-                        ...(driverKeyColumn>=0 && cols[driverKeyColumn] ? {metricDriverKey:cols[driverKeyColumn]} : {}),
-                        firstName: firstName,
-                        lastName: lastName,
-                        surveyCnt: parseInt(parseNum(cols[namedColumns?.surveyCnt ?? (3 + offset)]), 10) || 0,
-                        surveyAvg: parseNum(cols[namedColumns?.surveyAvg ?? (4 + offset)]),
-                        onTime: parseNum(cols[namedColumns?.onTime ?? (5 + offset)]),
-                        completion: parseNum(cols[namedColumns?.completion ?? (6 + offset)]),
-                        exchange,
-                        ...(exchange === null && exchangeCell !== '' ? {exchangeUnavailable:true} : {})
-                    });
-                }
-
-                if (e.target) e.target.value ="";
-
-                if (mParsedData.length > 0) {
-                    const nd = JSON.parse(JSON.stringify(data));
-                    if (!nd.metricsTracker) nd.metricsTracker = { wtd: [], mtd: [], feedback: [] };
-                    
-                    try {
-                        nd.metricsTracker[metricsSubTab]=MetricsWorkbookImport.mergeRows(nd.metricsTracker[metricsSubTab] || [],mParsedData,metricsPeople).rows;
-                    } catch (error) {
-                        setPasteFeedback('❌ '+error.message);
-                        setTimeout(() => setPasteFeedback(''), 5000);
-                        return;
-                    }
-
-                    if (foundTotals) {
-                        nd.metricsTracker[`${metricsSubTab}Totals`] = foundTotals;
-                    } else if (nd.metricsTracker[`${metricsSubTab}Totals`]) {
-                        delete nd.metricsTracker[`${metricsSubTab}Totals`];
-                    }
-
-                    setData(nd);
-                    setPasteFeedback(`✅ Successfully updated ${mParsedData.length} drivers!`);
-                } else if (foundTotals) {
-                    const nd = JSON.parse(JSON.stringify(data));
-                    if (!nd.metricsTracker) nd.metricsTracker = { wtd: [], mtd: [], feedback: [] };
-                    nd.metricsTracker[`${metricsSubTab}Totals`] = foundTotals;
-                    setData(nd);
-                    setPasteFeedback(`✅ Only Totals were detected and updated.`);
-                } else {
-                    setPasteFeedback(`❌ Could not detect metrics data. Check format.`);
-                }
-                setTimeout(() => setPasteFeedback(''), 5000);
             };
 
             const calculateKPIs = (inputData) => {
@@ -22051,7 +22674,7 @@ function LeadershipAccessPage(){
                 const claims = Number(d.loadout?.claimsOpen) || 0;
                 const claimsPerc = orders > 0 ? (claims / orders) * 100 : 0;
 
-                const checkedInCount = (d.routeTable || []).filter(r => r?.checkedIn).length;
+                const checkedInCount = (d.routeTable || []).filter(routeDriverCheckedIn).length;
                 const checkedInPerc = routes > 0 ? (checkedInCount / routes) * 100 : 0;
 
                 return { 
@@ -22391,6 +23014,14 @@ function LeadershipAccessPage(){
                         validateConcurrentMasterContactNames(baseline,newLists,latest);
                         const synchronizedLists = synchronizeMasterContactPhones(baseline, newLists);
                         const next = mergeConcurrentEdits(baseline, synchronizedLists, latest);
+                        if (auth.currentUser?.uid!==user?.uid)throw new Error('Your account changed. Reopen Master Lists.');
+                        const manager=canManageLocationRecords(auth.currentUser);
+                        if (!manager && ACTIVE_LOCATION==='austin') {
+                            const inherited=['drivers','helpers','contractors'].find(key=>Object.hasOwn(latest,key)!==Object.hasOwn(next,key));
+                            if(inherited)throw Object.assign(new Error('Austin uses a private default for '+inherited+'. An owner or location admin must save this roster change.'),{code:'contractor-roster-access'});
+                        }
+                        if (!manager && contractorMemberships(latest)!==contractorMemberships(next))
+                            throw Object.assign(new Error('Only an owner or administrator for this location can change contractor roster assignments.'),{code:'contractor-roster-access'});
                         if(isLocationAdmin)for(const key of Object.keys(next))if(!LOCATION_MASTER_FIELDS.includes(key)&&!Object.hasOwn(latest,key))delete next[key];
                         transaction.set(masterRef, next);
                     });
@@ -22398,7 +23029,7 @@ function LeadershipAccessPage(){
                     return true;
                 } catch (error) {
                     setMasterLists(masterSnapshotRef.current);
-                    setSaveError(['contact-phone-conflict','contact-name-conflict'].includes(error?.code) ? error.message : 'The master-list change could not be saved. Check your access and try again.');
+                    setSaveError(['contact-phone-conflict','contact-name-conflict','contractor-roster-access'].includes(error?.code) ? error.message : 'The master-list change could not be saved. Check your access and try again.');
                     return false;
                 }
             };
@@ -22439,8 +23070,22 @@ function LeadershipAccessPage(){
                 return onSnapshot(ref,snapshot=>{
                     if(auth.currentUser?.uid!==user.uid)return;
                     if(owner){userAdministratorGrants.clear();const roles={};snapshot.forEach(item=>{roles[item.id]={...item.data(),uid:item.id};userAdministratorGrants.set(item.id,roles[item.id]);});setAdministratorRoles(roles);setAdminRolesAvailable(true);}
-                    else{const grant=snapshot.exists()?snapshot.data():null;userAdministratorGrants.set(user.uid,grant||{enabled:false});setAdminGrant(grant);setAdminRolesAvailable(true);if(!grant?.enabled){setIsSettingsOpen(false);setAccountDraft(null);setUserToDelete(null);}}
-                },()=>{userAdministratorGrants.delete(user.uid);setAdminGrant(null);setAdminRolesAvailable(false);if(!owner)setIsSettingsOpen(false);});
+                    else {
+                        const wasEnabled=userAdministratorGrants.get(user.uid)?.enabled===true;
+                        const grant=snapshot.exists()?snapshot.data():null;
+                        userAdministratorGrants.set(user.uid,grant||{enabled:false});
+                        setAdminGrant(grant);setAdminRolesAvailable(true);
+                        if(!grant?.enabled){
+                            if(wasEnabled)setIsSettingsOpen(false);
+                            setAccountDraft(null);setUserToDelete(null);
+                        }
+                    }
+                },()=>{
+                    if(auth.currentUser?.uid!==user.uid)return;
+                    const wasEnabled=userAdministratorGrants.get(user.uid)?.enabled===true;
+                    userAdministratorGrants.delete(user.uid);setAdminGrant(null);setAdminRolesAvailable(false);
+                    if(!owner && wasEnabled){setIsSettingsOpen(false);setAccountDraft(null);setUserToDelete(null);}
+                });
             },[user?.uid,settingsReady,isAdminUser]);
             const applyLocationRegistry = registry => {
                 const next = {...locationContext,registry,
@@ -23259,7 +23904,7 @@ function LeadershipAccessPage(){
                             ...newLists[masterActiveTab][listIndex], 
                             name: draft.name.trim(), 
                             phone,
-                            ...(masterActiveTab !== 'contractors' ? { contractorId: draft.contractorId || '' } : { ownerDriverId: draft.ownerDriverId || '', ownerContactRole: draft.ownerContactRole || 'drivers', ownerContactSeparate: draft.ownerContactSeparate === true }),
+                            ...(masterActiveTab === 'contractors' ? { ownerDriverId: draft.ownerDriverId || '', ownerContactRole: draft.ownerContactRole || 'drivers', ownerContactSeparate: draft.ownerContactSeparate === true } : canManageRecords ? {contractorId:draft.contractorId || ''} : {}),
                             owner: draft.owner.trim(),
                             total: parseInt(draft.total) || 0,
                             planned: parseInt(draft.planned) || 0
@@ -24226,6 +24871,9 @@ function LeadershipAccessPage(){
                 return buildSurveyStopTotals(historyData, period, data.metricsTracker?.[metricsSubTab] || [], masterLists, bonusData.nameMappings, ACTIVE_LOCATION,metricsPeople);
             }, [activeTab, metricsSubTab, activeDate, routeWindowHistoryLoaded, historyData, data.metricsTracker, masterLists, bonusData.nameMappings,metricsPeople]);
             
+            const calculatedPeriodTotals = activeTab === 'metrics' && metricsSubTab !== 'feedback'
+                ? calculateMetricsTotals(data.metricsTracker?.[metricsSubTab],surveyStops?.byRow) : null;
+            const periodTotals = data.metricsTracker?.[metricsSubTab+'Totals'] || calculatedPeriodTotals;
             const getMetricColor = (key, val, subTab, isTotal = false) => {
                 const num = parseFloat(val);
                 if (isNaN(num)) return 'metric-missing';
@@ -24256,6 +24904,10 @@ function LeadershipAccessPage(){
             // Save completion clears these refs without changing Office/Bonus
             // state again, so their current flags must be read on every render.
             const hasUnsavedDashboardChanges = officeDirtyRef.current || bonusDirtyRef.current || hasUnsavedDailyChanges;
+            const driverPortalDayReady = Boolean(user && !isLoading && savedDailySnapshot.date===activeDate && !hasUnsavedDashboardChanges && !dashboardPendingWrites && !saveActivity.pending);
+            const shareDriverText = (kind,sourceId,driver) => <DriverFeedbackShare key={JSON.stringify([user?.uid,ACTIVE_LOCATION,activeDate,kind,sourceId,driver?.id])}
+                account={user} site={ACTIVE_LOCATION} date={activeDate} sourceId={sourceId} driver={driver} kind={kind}
+                ready={driverPortalDayReady && activeDate<=ownerToday() && !isEditMode && canEditSection(kind==='customer'?'metrics':'notes')}/>;
             const dashboardSaveStatus = getDashboardSaveStatus({
                 online: isBrowserOnline, connection: dashboardConnection,
                 pending: saveActivity.pending, pendingWrites: dashboardPendingWrites,
@@ -24541,6 +25193,15 @@ function LeadershipAccessPage(){
                 return <span className={`text-[11px] font-bold ${isBetter ? 'text-emerald-400' : 'text-rose-400'} flex items-center gap-1`}><ArrowUp className={`w-3 h-3 ${diff < 0 ? 'rotate-180' : ''}`} /> {toFixedSafe(Math.abs(diff))}{isPercent ? '%' : ''}</span>;
             };
 
+            const renderChecklistHistory = (group,label,displayLabel = label) => {
+                if (!settingsReady || !user?.uid || auth.currentUser?.uid !== user.uid || !canManageRecords || !canManageLocationRecords(user)) return null;
+                if (typeof label !== 'string' || !label) return null;
+                const [section,list] = group.split('.');
+                if (data[section][list].filter(item => item?.label === label).length > 1)
+                    return <span className="text-xs text-slate-400" data-html2canvas-ignore="true">History unavailable for duplicate item names.</span>;
+                return <ChecklistHistory key={JSON.stringify([user.uid,appId,activeDate,group,label])}
+                    date={activeDate} group={group} label={label} displayLabel={displayLabel} locationName={locationName}/>;
+            };
             const StatusBadge = ({ status, onClick, isEditing, trueLabel = 'Compliant', actionLabel }) => (
                 <button type="button" disabled={!isEditing} onClick={onClick} aria-label={actionLabel} className={`overview-check-badge px-3 py-1 rounded-full flex items-center gap-1.5 transition-all ${status ?"bg-emerald-900/40 text-emerald-400 border border-emerald-500/30" :"bg-amber-900/40 text-amber-400 border border-amber-500/30"} ${isEditing ?"hover:scale-105 cursor-pointer ring-2 ring-transparent hover:ring-indigo-500/50" :""}`}>
                     {status ? <CheckCircle2 className="w-3 h-3" /> : <Info className="w-3 h-3" />} {status ? trueLabel :"Pending"}
@@ -25100,11 +25761,14 @@ function LeadershipAccessPage(){
                                                     const routeUpdatePending = item.status !== true && activeDate === preloadClock.dateKey && Object.values(routeUpdateComplianceLabels).includes(item.label);
                                                     const canEmail = routeUpdatePending && !isLoading && canEditSection('overview') && !routeUpdateEmailNotice?.busy;
                                                     return (
-                                                        <div key={idx} className="dashboard-compliance-item flex items-center justify-between h-full bg-slate-900/30 px-4 py-3 rounded-lg border border-slate-700 gap-4">
-                                                            <span className="dashboard-card-title overview-check-label text-slate-300 block">{displayComplianceLabel(displayLabel)}</span>
-                                                            <StatusBadge status={item.status} isEditing={routeUpdatePending ? canEmail : isEditing}
-                                                                actionLabel={canEmail ? 'Pending. Open Outlook for ' + getRouteUpdateSubject(activeDate, displayComplianceLabel(displayLabel)) : undefined}
-                                                                onClick={routeUpdatePending ? () => emailRouteUpdate(item.label) : () => { const nd = JSON.parse(JSON.stringify(data)); nd.loadout.compliance[idx].status = !nd.loadout.compliance[idx].status; setData(nd); }} />
+                                                        <div key={idx} className="dashboard-compliance-item h-full bg-slate-900/30 px-4 py-3 rounded-lg border border-slate-700">
+                                                            <div className="flex items-center justify-between gap-4">
+                                                                <span className="dashboard-card-title overview-check-label text-slate-300 block">{displayComplianceLabel(displayLabel)}</span>
+                                                                <StatusBadge status={item.status} isEditing={routeUpdatePending ? canEmail : isEditing}
+                                                                    actionLabel={canEmail ? 'Pending. Open Outlook for ' + getRouteUpdateSubject(activeDate, displayComplianceLabel(displayLabel)) : undefined}
+                                                                    onClick={routeUpdatePending ? () => emailRouteUpdate(item.label) : () => { const nd = JSON.parse(JSON.stringify(data)); nd.loadout.compliance[idx].status = !nd.loadout.compliance[idx].status; setData(nd); }} />
+                                                            </div>
+                                                            {renderChecklistHistory('loadout.compliance',item.label,displayComplianceLabel(displayLabel))}
                                                         </div>
                                                     );
                                                 })}
@@ -25195,9 +25859,12 @@ function LeadershipAccessPage(){
                                                 const labelKey = displayLabel.trim().toLowerCase();
                                                 if (labelKey === 'action center clear' || labelKey === 'all routes confirmed') return null;
                                                 return (
-                                                    <div key={idx} className="flex items-center justify-center gap-3 text-xs font-bold uppercase">
-                                                        <span className="dashboard-card-title overview-check-label">{displayLabel}</span>
-                                                        <StatusBadge status={item.status} isEditing={isEditing} onClick={() => { const nd = JSON.parse(JSON.stringify(data)); nd.endOfDay.admin[idx].status = !nd.endOfDay.admin[idx].status; setData(nd); }} />
+                                                    <div key={idx}>
+                                                        <div className="flex items-center justify-center gap-3 text-xs font-bold uppercase">
+                                                            <span className="dashboard-card-title overview-check-label">{displayLabel}</span>
+                                                            <StatusBadge status={item.status} isEditing={isEditing} onClick={() => { const nd = JSON.parse(JSON.stringify(data)); nd.endOfDay.admin[idx].status = !nd.endOfDay.admin[idx].status; setData(nd); }} />
+                                                        </div>
+                                                        {renderChecklistHistory('endOfDay.admin',item.label)}
                                                     </div>
                                                 );
                                             })}
@@ -25208,9 +25875,12 @@ function LeadershipAccessPage(){
                                         <div className="dashboard-card-title px-4 py-3 bg-slate-900/50 border-b border-slate-700 text-slate-100">End-of-Day Final Tasks</div>
                                         <div className="p-4 space-y-4 flex-1 flex flex-col justify-center">
                                             {(data.midDay?.status || []).map((item, idx) => (
-                                                <div key={idx} className="mx-auto flex w-full max-w-[22rem] items-center justify-between gap-2 text-left text-xs font-bold uppercase [&>button]:shrink-0">
-                                                    <span className="dashboard-card-title overview-check-label text-slate-300">{String(item.label)}</span>
-                                                    <StatusBadge status={item.status} isEditing={isEditing} onClick={() => { const nd = JSON.parse(JSON.stringify(data)); nd.midDay.status[idx].status = !nd.midDay.status[idx].status; setData(nd); }} />
+                                                <div key={idx} className="mx-auto w-full max-w-[22rem]">
+                                                    <div className="flex items-center justify-between gap-2 text-left text-xs font-bold uppercase [&>button]:shrink-0">
+                                                        <span className="dashboard-card-title overview-check-label text-slate-300">{String(item.label)}</span>
+                                                        <StatusBadge status={item.status} isEditing={isEditing} onClick={() => { const nd = JSON.parse(JSON.stringify(data)); nd.midDay.status[idx].status = !nd.midDay.status[idx].status; setData(nd); }} />
+                                                    </div>
+                                                    {renderChecklistHistory('midDay.status',item.label)}
                                                 </div>
                                             ))}
                                         </div>
@@ -25397,7 +26067,7 @@ function LeadershipAccessPage(){
                                                 <tr className="bg-slate-900/80" style={{ backgroundColor: '#0f172a' }}>
                                                     {ROUTE_COLUMNS.map((col, idx) => (
                                                         <th key={idx} className={`px-2 py-2 text-[9px] font-black uppercase text-slate-400 tracking-wider sticky top-0 bg-slate-900/90 backdrop-blur-sm ${col.width} whitespace-nowrap`} style={{ padding: '8px 8px', textAlign: 'center', borderBottom: '1px solid #334155', color: '#94a3b8' }}>
-                                                            {col.label}
+                                                            {col.key==='checkedIn'?'Driver check-in':col.label}
                                                         </th>
                                                     ))}
                                                     {isEditing && <th data-panel-screenshot-ignore="true" className="px-2 py-2 text-[9px] font-black uppercase text-slate-400 tracking-wider sticky right-0 bg-slate-900/90 w-12 text-center shadow-[-5px_0_10px_rgba(0,0,0,0.1)]" style={{ padding: '8px 8px', borderBottom: '1px solid #334155', color: '#94a3b8' }}>Action</th>}
@@ -25419,7 +26089,8 @@ function LeadershipAccessPage(){
                                                                 return (
                                                                     <td key={colIdx} className={`px-2 py-1 text-[10px] border-r border-slate-700/30 last:border-r-0 align-middle text-center ${col.width} ${col.noWrap ? 'whitespace-nowrap' : 'break-words'}`} style={{ padding: '4px 8px', borderBottom: '1px solid #334155', borderRight: colIdx === ROUTE_COLUMNS.length - 1 ? 'none' : '1px solid #334155', color: '#e2e8f0', whiteSpace: col.noWrap ? 'nowrap' : 'normal' }}>
                                                                         <CellContent {...cellProps}>
-                                                                        {!isEditing ? (
+                                                                        {col.key==='checkedIn' ? <DriverArrivalCell key={JSON.stringify([user?.uid,ACTIVE_LOCATION,activeDate,row.id,row.driver,row.driverRosterId,row.checkedIn,row.driverArrivedAt])}
+                                                                            account={user} site={ACTIVE_LOCATION} date={activeDate} zone={ACTIVE_LOCATION_TIME_ZONE} row={row} lists={masterLists} ready={driverPortalDayReady && canEditSection('routes')}/> : !isEditing ? (
                                                                             col.type === 'checkbox' ? (
                                                                                 <div className="flex items-center justify-center gap-1.5" style={{ color: val ? '#10b981' : '#64748b', fontWeight: 'bold' }}>
                                                                                     {val ? <CheckCircle2 className="w-3 h-3" /> : <Minus className="w-3 h-3" />} <span>{val ? 'Yes' : 'No'}</span>
@@ -25435,7 +26106,9 @@ function LeadershipAccessPage(){
                                                                                 <RouteNameDetails col={col} value={col.key==='cube'?formatRouteCube(val):col.key==='hos'?formatRouteHOS(val):val} masterLists={masterLists} row={row} />
                                                                             )
                                                                         ) : (
-                                                                            col.key === 'cnt' ? <span title="Automatic route count">{val}</span> : col.type === 'select' ? (
+                                                                            col.key === 'cnt' ? <span title="Automatic route count">{val}</span> : col.key==='driver' ? <RouteDriverPicker row={row} drivers={routePeopleOptions.drivers}
+                                                                                disabled={!accountCanAction(user,'routes','edit') && !(accountCanAction(user,'routes','add') && !savedDailySnapshot.data?.routeTable?.some(r=>r.id===row.id))}
+                                                                                onChoose={rosterId=>applyLocalRouteTableChange(data.routeTable,{routeId:row.id,rosterId})}/> : col.type === 'select' ? (
                                                                                 <select className="w-full text-center bg-slate-900 border border-slate-600 text-white rounded px-1 py-1 text-[10px] focus:ring-1 focus:ring-indigo-500 outline-none" value={val || ''} onChange={(e) => { const nd = JSON.parse(JSON.stringify(data)); const rowIndex = nd.routeTable.findIndex(r => r.id === row.id); if (rowIndex >= 0) { nd.routeTable[rowIndex][col.key] = e.target.value; applyLocalRouteTableChange(nd.routeTable); } }}>
                                                                                     <option value="">- Select -</option>
                                                                                     {isNotInList && <option value={val}>⚡ {val} (Not in List)</option>}
@@ -25533,7 +26206,20 @@ function LeadershipAccessPage(){
 
                                 {isEditing && (
                                     <div className="mb-4 bg-slate-800/80 border border-indigo-500/30 rounded-xl p-4 shadow-inner">
-                                        {['wtd','mtd','feedback'].includes(metricsSubTab)&&<MetricsExcelImport key={[metricsSubTab,activeDate,ACTIVE_LOCATION,user?.uid].join('|')} tab={metricsSubTab} locationLabel={locationName} dateLabel={displayDateString} onImport={handleImportMetrics} disabled={!canEditSection('metrics')||(metricsSubTab==='feedback'&&!routeWindowHistoryLoaded)}/>}
+                                        {metricsSubTab!=='feedback' ? <MetricsPeriodImport key={[metricsSubTab,activeDate,ACTIVE_LOCATION,user?.uid].join('|')} tab={metricsSubTab} locationLabel={locationName} dateLabel={displayDateString}
+                                            tracker={data.metricsTracker} people={metricsPeople} canImport={canEditSection('metrics')} ready={!isLoading && dailySnapshotRef.current.date===activeDate && routeWindowHistoryLoaded && metricsRosterAccount===user?.uid && metricsBonusScope===user?.uid+'|'+getBonusWeekBoundaries(activeDate).mondayStr}
+                                            onApply={tracker=>{
+                                                if (dashboardSaveInFlightRef.current || !canEditSection('metrics') || auth.currentUser?.uid!==user?.uid) throw new Error('Edit access changed or a save is in progress. Retry the import.');
+                                                const totalsKey=metricsSubTab+'Totals';
+                                                metricsImportBaselines.current={...metricsImportBaselines.current,[metricsSubTab]:metricsPeriodSnapshot(dailySnapshotRef.current.data?.metricsTracker,metricsSubTab)};
+                                                setData(previous=>{
+                                                    const next={...previous.metricsTracker,[metricsSubTab]:tracker[metricsSubTab] || []};
+                                                    if (tracker[totalsKey]) next[totalsKey]=tracker[totalsKey];else delete next[totalsKey];
+                                                    return {...previous,metricsTracker:next};
+                                                });
+                                                setEditingMetricsRow(null);
+                                            }}/> : <>
+                                        <MetricsExcelImport key={[metricsSubTab,activeDate,ACTIVE_LOCATION,user?.uid].join('|')} tab={metricsSubTab} locationLabel={locationName} dateLabel={displayDateString} onImport={handleImportFeedback} disabled={!canEditSection('metrics')||!routeWindowHistoryLoaded}/>
                                         <div className="flex items-center gap-2 mb-2">
                                             <ClipboardPaste className="w-4 h-4 text-indigo-400" />
                                             <span className="text-xs font-bold text-indigo-300 uppercase tracking-wider">Paste {metricsSubTab.toUpperCase()} Excel Data Here</span>
@@ -25542,7 +26228,7 @@ function LeadershipAccessPage(){
                                             className="w-full bg-slate-950 border border-slate-700 rounded-lg p-3 text-sm text-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none resize-none"
                                             rows="3"
                                             placeholder="Click here and press Ctrl+V / Cmd+V to paste the table from Excel..."
-                                            onPaste={handlePasteMetrics}
+                                            onPaste={handlePasteFeedback}
                                             value=""
                                             onChange={() => {}}
                                         />
@@ -25554,10 +26240,11 @@ function LeadershipAccessPage(){
                                             </div>
                                             {pasteFeedback && <span className={`font-bold text-right ml-2 ${pasteFeedback.includes('✅') ? 'text-emerald-400' : 'text-rose-400'}`}>{pasteFeedback}</span>}
                                         </div>
+                                        </>}
                                     </div>
                                 )}
 
-                                <div ref={metricsScreenshotRef} className="bg-slate-800 rounded-xl border border-slate-700 overflow-hidden shadow-2xl relative">
+                                <div ref={metricsScreenshotRef} data-fold-table={!isEditing && metricsSubTab !== 'feedback' ? 'true' : undefined} className="bg-slate-800 rounded-xl border border-slate-700 overflow-hidden shadow-2xl relative">
                                     {isEditing&&(data.metricsTracker?.[metricsSubTab]||[]).length>0&&<div data-table-delete-toolbar="metrics" data-panel-screenshot-ignore="true" data-dashboard-edit-ignore="true" className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-700 bg-slate-900/40 px-4 py-3">
                                         <span className="text-xs font-bold text-slate-300">{metricsSubTab.toUpperCase()} table · {(data.metricsTracker?.[metricsSubTab]||[]).length} rows</span>
                                         <button type="button" aria-label={'Delete all '+metricsSubTab.toUpperCase()+' rows'} title={'Delete the entire '+metricsSubTab.toUpperCase()+' table for this date'} disabled={recentDeletionBusy||!canDeleteTodayRows('metrics')} onClick={()=>beginRecentDeletion('metrics','metricsTracker.'+metricsSubTab,null,true)} className="inline-flex items-center gap-2 rounded-lg border border-rose-400/40 bg-rose-500/10 px-3 py-2 text-xs font-bold text-rose-300 hover:bg-rose-500/20 disabled:opacity-40"><Trash2 className="h-4 w-4"/>Delete table</button>
@@ -25574,7 +26261,8 @@ function LeadershipAccessPage(){
                                         <MetricsDriverTargets period={metricsSubTab}/>
                                         <div className="text-[10px] font-black uppercase tracking-widest text-slate-500">{displayDateString}</div>
                                     </div>
-                                    <div className="overflow-x-auto">
+                                    {!isEditing && metricsSubTab !== 'feedback' && <FoldMetrics key={[ACTIVE_LOCATION,activeDate,metricsSubTab].join('|')} period={metricsSubTab} rows={data.metricsTracker?.[metricsSubTab] || []} people={metricsPeople} stops={surveyStops} totals={periodTotals} scoreColor={getMetricColor}/>}
+                                    <div className="metrics-table-scroll overflow-x-auto">
                                         <span id={metricsRowDrag.helpId} className="sr-only" data-panel-screenshot-ignore="true">While editing, hold a row to drag it up or down. With a keyboard, focus a row, press Space, use the arrow keys, then press Space again. Escape cancels. Select Save Changes to save the order.</span>
                                         <span className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-panel-screenshot-ignore="true">{metricsRowDrag.announcement}</span>
                                         {metricsSubTab === 'feedback' ? (
@@ -25600,7 +26288,14 @@ function LeadershipAccessPage(){
                                                             return (
                                                                 <tr key={row.id || idx} {...metricsRowDrag.rowProps(idx)} className={`transition-colors group ${isBad ? 'bg-rose-900/10 hover:bg-rose-900/20' : (isGood ? 'bg-emerald-900/10 hover:bg-emerald-900/20' : 'hover:bg-slate-700/30')}`}>
                                                                     <td className="px-3 py-2 text-xs font-medium text-slate-400 border-b border-slate-700/50">{isMetricRowEditing(idx) ? metricRowField(row, idx, 'date', 'date') : row.date}</td>
-                                                                    <td className="px-3 py-2 text-xs font-bold text-slate-200 border-b border-slate-700/50">{isMetricRowEditing(idx) ? <div className="flex flex-col gap-1">{metricRowField(row, idx, 'firstName', 'first name')}{metricRowField(row, idx, 'lastName', 'last name')}</div> : <>{row.firstName} {row.lastName}</>}</td>
+                                                                    <td className="px-3 py-2 text-xs font-bold text-slate-200 border-b border-slate-700/50">{isMetricRowEditing(idx) ? <div className="flex flex-col gap-1">{metricRowField(row, idx, 'firstName', 'first name')}{metricRowField(row, idx, 'lastName', 'last name')}
+                                                                        {row.orderNum && <label>Confirm delivery driver<select className={driverFieldClass} value={row.driverRosterId ?? row.metricRosterId ?? ''} aria-label="Confirm delivery driver" onChange={e=>{
+                                                                            const id=e.target.value,driver=driverShareRecipient(masterLists,metricsPersonName(row),id);
+                                                                            if(!driver || !accountCanAction(user,'metrics','edit'))return;
+                                                                            setData(previous=>({...previous,metricsTracker:{...previous.metricsTracker,feedback:previous.metricsTracker.feedback.map(item=>item!==row?item:{...item,driverRosterId:id,metricRosterId:id})}}));
+                                                                        }}><option value="" disabled>Choose matching roster record</option>
+                                                                            {(masterLists.drivers || []).filter(person=>portalRosterActive(person) && portalNamesMatch(person,metricsPersonName(row))).map(person=><option key={person.id} value={String(person.id)}>{person.name} · {person.id}</option>)}
+                                                                        </select></label>}</div> : <>{row.firstName} {row.lastName}</>}</td>
                                                                     <td className="px-3 py-2 text-xs font-medium text-slate-400 border-b border-slate-700/50">{isMetricRowEditing(idx) ? metricRowField(row, idx, 'type', 'delivery type') : row.type}</td>
                                                                     <td className="px-3 py-2 text-sm font-black text-center border-b border-slate-700/50">
                                                                         <span className={`px-2 py-1 rounded-md ${isBad ? 'bg-rose-900/40 text-rose-400 border border-rose-500/30' : (isGood ? 'bg-emerald-900/40 text-emerald-400 border border-emerald-500/30' : 'bg-slate-800 text-slate-300 border border-slate-600')}`}>
@@ -25611,6 +26306,7 @@ function LeadershipAccessPage(){
                                                                     <td className="px-3 py-2 text-xs font-medium text-slate-300 whitespace-pre-wrap max-w-md leading-relaxed border-b border-slate-700/50">
                                                                         {isBad && <AlertTriangle className="inline w-3 h-3 mr-1 text-rose-500" />}
                                                                         {isMetricRowEditing(idx) ? metricRowField(row, idx, 'comment', 'comment') : (row.comment || <span className="text-slate-600 italic">No comments provided.</span>)}
+                                                                        {!isEditMode && shareDriverText('customer',customerSourceId(row,data.metricsTracker.feedback),driverCustomerRecipient(row,data.metricsTracker.feedback,masterLists))}
                                                                     </td>
                                                                     {isEditing && (
                                                                         <td data-panel-screenshot-ignore="true" className="px-3 py-2 text-center border-b border-slate-700/50">
@@ -25632,7 +26328,8 @@ function LeadershipAccessPage(){
                                                     <tr className="bg-slate-900/80">
                                                         {['First Name','Last Name','Stops','Survey Count','Response Rate','Survey Average','On-Time Delivery','Completion','Exchange'].map((label,col) => (
                                                             <th key={label} scope="col" className={'text-[10px] font-black uppercase text-slate-400 tracking-wider ' + (col < 2 ? 'text-left' : 'text-center')}>
-                                                                {label}
+                                                                <span className="fold-column-long">{label}</span>
+                                                                <abbr className="fold-column-short" title={label}>{['First','Last','Stops','Surveys','Rate','Avg.','On-time','Complete','Exch.'][col]}</abbr>
                                                             </th>
                                                         ))}
                                                         {isEditing && <th scope="col" data-panel-screenshot-ignore="true" className="text-[10px] font-black uppercase text-slate-400 text-center">Action</th>}
@@ -25671,9 +26368,9 @@ function LeadershipAccessPage(){
                                                                 );
                                                             })}
                                                             {(() => {
-                                                                const calculatedTotals = calculateMetricsTotals(data.metricsTracker[metricsSubTab],surveyStops?.byRow);
-                                                                if (!calculatedTotals && !data.metricsTracker[`${metricsSubTab}Totals`]) return null;
-                                                                const totals = data.metricsTracker[`${metricsSubTab}Totals`] || calculatedTotals;
+                                                                const calculatedTotals = calculatedPeriodTotals;
+                                                                const totals = periodTotals;
+                                                                if (!totals) return null;
                                                                 const updateCustomTotal = (key, val) => {
                                                                     const nd = JSON.parse(JSON.stringify(data));
                                                                     if (!nd.metricsTracker[`${metricsSubTab}Totals`]) nd.metricsTracker[`${metricsSubTab}Totals`] = { ...calculatedTotals };
@@ -25992,6 +26689,10 @@ function LeadershipAccessPage(){
                                                     {isEditing && canDeleteTodayRows('shiftNotes') && RecentDeletion.canDeleteNote(note,user.uid) && <button aria-label={'Delete note '+note.id} onClick={() => beginRecentDeletion('shiftNotes','shiftNotes',(data.shiftNotes||[]).findIndex(item=>item.id===note.id))} className="text-slate-600 hover:text-rose-400 p-1 transition-colors cursor-pointer"><X className="w-5 h-5" /></button>}
                                                 </div>
                                                 {isEditing && canManageRecords && isManagerNote(note) && <ManagerNoteTeamOverride note={note} defaults={masterLists.managerNoteAcknowledgementUids} people={locationTaskAssignees.filter(person=>!isProtectedMasterAdminProfile({uid:person.uid,...accessProfilesCache.get(person.uid)}) && !masterLists.deletedDashboardUsers?.[person.uid])} onChange={selected=>setData(previous=>({...previous,shiftNotes:(previous.shiftNotes || []).map(item=>{if(item.id!==note.id)return item;const updated={...item};if(selected===null)delete updated.managerNoteAcknowledgementUids;else updated.managerNoteAcknowledgementUids=normalizeManagerNoteAcknowledgementUids(selected);return updated;})}))}/>}
+                                                {isEditing && !isManagerNote(note) && note.driverCall?.driver && !isRouteStatusCall(note.driverCall) && accountCanAction(user,'shiftNotes','edit') && <label className="block text-xs">Coaching recipient
+                                                    <select className={driverFieldClass} value={note.driverCall.driverRosterId || ''} onChange={e=>updateDriverCallField(note.id,'driverRosterId',e.target.value)}>
+                                                        <option disabled value="">Confirm the roster driver</option>{uniquePortalRoster(masterLists.drivers).filter(p=>portalNamesMatch(p,note.driverCall.driver)).map(p=><option key={p.id} value={String(p.id)}>{p.name} · {p.id}</option>)}
+                                                    </select></label>}
                                                 {isEditing && saveErrorNoteId!=null && String(note.id)===String(saveErrorNoteId) && (()=>{const prior=dailySnapshotRef.current.date===activeDate?(dailySnapshotRef.current.data?.shiftNotes || []).find(item=>String(item.id)===String(note.id))?.driverCall:null;const message=validateDriverCallIssue(note.driverCall,prior);return message?<p role="alert" className="mb-3 text-sm text-rose-200">{message}</p>:null;})()}
                                                 {isEditing && (canManageRecords || !isManagerNote(note)) ? (
                                                     note.noteType === 'driver-call' && note.driverCall ? (
@@ -26706,7 +27407,7 @@ function LeadershipAccessPage(){
                                 <nav aria-label="Settings sections" className="dashboard-modal-tabs flex gap-1 px-3 border-b border-slate-700 bg-slate-800/40 shrink-0 overflow-x-auto">
                                     {[['personal','My Settings'], ['users', 'Users & Permissions'], ['leadership','Leadership Access'], ['history', 'Activity History'], ['dataManagement', 'Data Management'], ['backup', 'Backup & Restore'], ['sounds', 'Sounds & Alerts'], ['managerAlerts', 'Manager Alerts'], ['rings', 'Rings'], ['locations','Locations']].filter(([key])=>
                                         key==='personal' ? true : key==='leadership' ? isAdminUser || leadershipAccess.canManageAccess : key==='locations' ? isAdminUser && (locationEnabled || canActivateLocations)
-                                        : key==='users' ? canManageUserAccounts || isLocationAdmin
+                                        : key==='users' ? canManageUserAccounts || canManageRecords
                                         : ['history','backup'].includes(key) ? canManageRecords
                                         : key === 'rings' ? allowRingSettings
                                         : ['sounds','managerAlerts'].includes(key) ? allowLocationAppearance
@@ -26731,6 +27432,7 @@ function LeadershipAccessPage(){
                                             <button type="button" disabled={settingsBusy} onClick={activateDashboardLocations} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">Activate locations</button>
                                         </section>
                                     )}
+                                    {settingsTab==='users' && (isAdminUser || isLocationAdmin) && <DriverPilotProvision key={user.uid+'|'+ACTIVE_LOCATION} account={user} site={ACTIVE_LOCATION} locationName={locationName} drivers={masterLists.drivers || []} helpers={masterLists.helpers || []} contractors={masterLists.contractors || []} ready={settingsReady && metricsRosterAccount===user.uid}/>}
                                     {isLocationAdmin && !isAdminUser && settingsTab === 'users' && <LocationMemberSettings context={locationContext} account={user} />}
                                     {canManageUserAccounts && settingsTab === 'users' && (
                                         <div className="space-y-4">
@@ -27175,7 +27877,7 @@ function LeadershipAccessPage(){
                                                 <><div className="w-full sm:w-48">
                                                     <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Phone (Optional)</label>
                                                     <input type="text" className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:ring-1 focus:ring-indigo-500 outline-none" aria-label={`Phone for new ${masterActiveTab==='drivers'?'driver':'helper'}`} inputMode="tel" placeholder="512 579-6526" value={newMasterItem.phone} onBlur={() => setNewMasterItem(previous=>({...previous,phone:displayTeamPhone(previous.phone)}))} onChange={e => {setMasterPhoneError('');setNewMasterItem({...newMasterItem, phone: e.target.value});}} />
-                                                </div><div className="w-full sm:flex-1 sm:min-w-[200px]"><MasterContractorSelect label={`Contractor for new ${masterActiveTab === 'drivers' ? 'driver' : 'helper'}`} value={newMasterItem.contractorId || ''} contractors={masterContractorOptions} onChange={contractorId => setNewMasterItem({...newMasterItem, contractorId})} /></div></>
+                                                </div><div className="w-full sm:flex-1 sm:min-w-[200px]"><MasterContractorSelect disabled={!canManageRecords} label={`Contractor for new ${masterActiveTab === 'drivers' ? 'driver' : 'helper'}`} value={newMasterItem.contractorId || ''} contractors={masterContractorOptions} onChange={contractorId => setNewMasterItem({...newMasterItem, contractorId})} /></div></>
                                             )}
                                             <button onClick={addMasterListItem} disabled={!newMasterItem.name.trim()} className="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white px-4 py-2 rounded-lg font-bold text-sm transition-colors cursor-pointer h-[38px]">Add</button>
                                         </div>
@@ -27213,7 +27915,7 @@ function LeadershipAccessPage(){
                                                                 <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,0.75fr)_minmax(0,1fr)] items-end gap-3">
                                                                     <div className="block min-w-0"><label htmlFor={`master-name-${item.id}`} className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Name</label><input id={`master-name-${item.id}`} autoFocus type="text" aria-label={`Name for ${item.name}`} className="w-full min-w-0 bg-slate-950 border border-indigo-500/50 rounded-lg px-3 py-2 text-sm text-white focus:ring-1 focus:ring-indigo-500 outline-none font-bold" value={editMasterValues.name} onChange={e => {setMasterPhoneError('');setEditMasterValues({...editMasterValues,name:e.target.value,allowSimilarName:false});}} onBlur={()=>setEditMasterValues(previous=>canonicalMasterContactDraft(masterLists,masterActiveTab,previous,item.id,false))} /><MasterContactNameReview lists={masterLists} tab={masterActiveTab} value={editMasterValues} onChange={setEditMasterValues} onUse={useExistingMasterContact} editingId={item.id} fieldId={`master-name-match-${item.id}`} /></div>
                                                                     <label className="block min-w-0"><span className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Phone (Optional)</span><input type="text" aria-label={`Phone for ${item.name}`} className="w-full min-w-0 bg-slate-950 border border-indigo-500/50 rounded-lg px-3 py-2 text-sm text-white focus:ring-1 focus:ring-indigo-500 outline-none" inputMode="tel" placeholder="512 579-6526" value={editMasterValues.phone} onBlur={() => setEditMasterValues(previous=>({...previous,phone:displayTeamPhone(previous.phone)}))} onChange={e => {setMasterPhoneError('');setEditMasterValues({...editMasterValues, phone: e.target.value});}} /></label>
-                                                                    <MasterContractorSelect label={`Contractor for ${item.name}`} value={editMasterValues.contractorId || ''} contractors={masterContractorOptions} onChange={contractorId => setEditMasterValues({...editMasterValues, contractorId})} />
+                                                                    <MasterContractorSelect disabled={!canManageRecords} label={`Contractor for ${item.name}`} value={editMasterValues.contractorId || ''} contractors={masterContractorOptions} onChange={contractorId => setEditMasterValues({...editMasterValues, contractorId})} />
                                                                 </div>
                                                             )}
                                                             <div className="flex gap-2 mt-1 z-20 relative">
@@ -27362,7 +28064,8 @@ function LeadershipAccessPage(){
                         canExport={accountCanAction(user, 'masterLists', 'export', accessProfile)}
                         onSave={(draft, expected) => saveContractorInsurance(insuranceContractor.id, draft, expected)}
                         onClose={() => setInsuranceContractorId(null)}/>}
-                    {driverCoachingNote && <DriverCoachingDialog key={driverCoachingTarget.token} note={driverCoachingNote} dateKey={driverCoachingTarget.date} actor={getCurrentShiftUser()} canWrite={canEditSection('notes')} onSave={saveDriverCoaching} onClose={()=>{if(!driverCoachingWriteRef.current)setDriverCoachingTarget(null);}}/>}
+                    {driverCoachingNote && <DriverCoachingDialog key={driverCoachingTarget.token} note={driverCoachingNote} dateKey={driverCoachingTarget.date} actor={getCurrentShiftUser()} canWrite={canEditSection('notes')} onSave={saveDriverCoaching} onClose={()=>{if(!driverCoachingWriteRef.current)setDriverCoachingTarget(null);}}
+                        driverShare={driverCoachingTarget.date===activeDate && !isManagerNote(driverCoachingNote) && !isRouteStatusCall(driverCoachingNote.driverCall) && shareDriverText('coaching',driverCoachingNote.id,driverShareRecipient(masterLists,driverCoachingNote.driverCall?.driver,driverCoachingNote.driverCall?.driverRosterId,driverCoachingNote.driverCall?.metricNameConfirmed===true))}/>}
                     <RouteQuickProgressDialog draft={routeQuickDraft} change={setRouteQuickDraft} busy={routeQuickBusy} error={routeQuickError} onSave={saveRouteQuickUpdate} onClose={()=>{if(!routeQuickBusy)setRouteQuickDraft(null);}}/>
                     <RecentDeletionConfirmation pending={recentDeletionPending} busy={recentDeletionBusy} error={recentDeletionError} onConfirm={commitRecentDeletion} onDeleteTable={()=>{if(recentDeletionPending&&!recentDeletionBusy)beginRecentDeletion(recentDeletionPending.section,recentDeletionPending.field,null,true);}} onClose={()=>{if(!recentDeletionBusy)setRecentDeletionPending(null);}}/>
                     {canManageRecords && recordToDelete && (
@@ -27381,8 +28084,38 @@ function LeadershipAccessPage(){
             );
         };
 
+        function DesktopStaffEntry() {
+            const [account,setAccount] = useState(undefined);
+            const [error,setError] = useState('');
+            useLayoutEffect(() => {
+                const stopBefore = beforeAuthStateChanged(auth,next => {
+                    if (next?.uid !== auth.currentUser?.uid) flushSync(() => { setAccount(undefined); setError(''); });
+                },() => setAccount(auth.currentUser));
+                const stopAfter = onAuthStateChanged(auth,next => {
+                    if (next === auth.currentUser) setAccount(next);
+                });
+                const hide = () => flushSync(() => setAccount(undefined));
+                const restore = event => { if (event.persisted) window.location.reload(); };
+                window.addEventListener('pagehide',hide); window.addEventListener('pageshow',restore);
+                return () => { stopAfter(); stopBefore(); window.removeEventListener('pagehide',hide); window.removeEventListener('pageshow',restore); };
+            },[]);
+            if (account === undefined) return <main role="status">Checking your sign-in…</main>;
+            if (account?.uid.startsWith('drv_')) {
+                const role = account.uid.startsWith('drv_ctr_') ? 'contractor' : 'driver';
+                return <main className="min-h-screen grid place-items-center bg-slate-950 p-6 text-slate-100">
+                    <section className="max-w-sm space-y-4">
+                        <h1 className="text-xl font-bold">Open the Android app</h1>
+                        <p>Use your {role} sign-in in the Final Mile Operations Android app.</p>
+                        <button type="button" className="rounded-lg bg-slate-700 px-4 py-2" onClick={() => signOut(auth).catch(() => setError('Sign-out failed. Try again.'))}>Sign out</button>
+                        {error && <p role="alert">{error}</p>}
+                    </section>
+                </main>;
+            }
+            const Page = new URL(window.location.href).searchParams.get('settings') === 'leadership' ? LeadershipAccessPage : App;
+            return <Page key={account?.uid || 'signed-out'}/>;
+        }
         const root = createRoot(document.getElementById('root'));
-        root.render(new URL(window.location.href).searchParams.get('settings')==='leadership' ? <LeadershipAccessPage /> : <App />);
+        root.render(<DesktopStaffEntry/>);
     </script>
 </body>
 </html>
