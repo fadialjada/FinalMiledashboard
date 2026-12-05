@@ -20608,16 +20608,34 @@ function LeadershipAccessPage(){
                 </ol> : <p role="status" className="mt-1 text-slate-300">{result.message || 'No verified status changes for this item.'}</p>}
             </div>;
         };
-        const ChecklistHistory = ({displayLabel,...scope}) => {
-            const [open,setOpen] = useState(false);
-            const id = React.useId();
-            return <div className="mt-1 text-left" data-dashboard-edit-ignore="true" data-html2canvas-ignore="true" data-panel-screenshot-ignore="true">
-                <button type="button" className="inline-flex items-center gap-1 rounded px-1 py-1.5 text-xs font-semibold normal-case tracking-normal text-slate-300 hover:text-white"
-                    aria-label={'History for ' + displayLabel} aria-expanded={open} aria-controls={id} onClick={() => setOpen(value => !value)}>
-                    <History aria-hidden="true" className="h-4 w-4"/> History
-                </button>
-                <div id={id} hidden={!open}>{open && <ChecklistHistoryEntries {...scope}/>}</div>
-            </div>;
+        const ChecklistAuditFilter = ({data,date,locationName,displayComplianceLabel}) => {
+            const [selection,setSelection] = useState('');
+            const groups = [
+                {field:'loadout.compliance',name:'Compliance Checklist',items:data.loadout?.compliance},
+                {field:'endOfDay.admin',name:'Next Day Routes',items:data.endOfDay?.admin},
+                {field:'midDay.status',name:'End-of-Day Final Tasks',items:data.midDay?.status}
+            ];
+            const options = groups.map(group => {
+                const counts = new Map();
+                for (const item of group.items || []) {
+                    if (typeof item?.label === 'string' && item.label) counts.set(item.label,(counts.get(item.label) || 0)+1);
+                }
+                return {...group,choices:Array.from(counts,([label,count]) => ({
+                    label,field:group.field,value:JSON.stringify([group.field,label]),duplicate:count>1,
+                    name:group.field==='loadout.compliance' ? displayComplianceLabel(isMorningReportCompliance({label}) ? MORNING_REPORT_COMPLIANCE_LABEL : label) : label
+                }))};
+            });
+            const selected=options.flatMap(group=>group.choices).find(item=>item.value===selection);
+            return <section id="checklist-audit-filter" aria-label="Checklist history" className="rounded-lg border border-slate-700 p-3">
+                <label className="block text-xs font-bold text-slate-300">Checklist history · {activityDateLabel(date)}
+                    <select aria-label="Checklist item" className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-950 p-2 text-sm font-normal" value={selected?.value || ''} onChange={event=>setSelection(event.target.value)}>
+                        <option value="">Choose a checklist item</option>
+                        {options.map(group=><optgroup key={group.field} label={group.name}>{group.choices.map(item=><option key={item.value} value={item.value}>{item.name}</option>)}</optgroup>)}
+                    </select>
+                </label>
+                {selected && (selected.duplicate ? <p role="status" className="mt-2 text-sm text-slate-400">History unavailable for duplicate item names.</p>
+                    : <ChecklistHistoryEntries key={selected.value} date={date} group={selected.field} label={selected.label} locationName={locationName}/>)}
+            </section>;
         };
         const SurveyResponseBar = ({count, stops, period, total = false}) => {
             const {rate,reason,surveys} = getSurveyResponse(count,stops);
@@ -25206,15 +25224,6 @@ function LeadershipAccessPage(){
                 return <span className={`text-[11px] font-bold ${isBetter ? 'text-emerald-400' : 'text-rose-400'} flex items-center gap-1`}><ArrowUp className={`w-3 h-3 ${diff < 0 ? 'rotate-180' : ''}`} /> {toFixedSafe(Math.abs(diff))}{isPercent ? '%' : ''}</span>;
             };
 
-            const renderChecklistHistory = (group,label,displayLabel = label) => {
-                if (!settingsReady || !user?.uid || auth.currentUser?.uid !== user.uid || !canManageRecords || !canManageLocationRecords(user)) return null;
-                if (typeof label !== 'string' || !label) return null;
-                const [section,list] = group.split('.');
-                if (data[section][list].filter(item => item?.label === label).length > 1)
-                    return <span className="text-xs text-slate-400" data-html2canvas-ignore="true">History unavailable for duplicate item names.</span>;
-                return <ChecklistHistory key={JSON.stringify([user.uid,appId,activeDate,group,label])}
-                    date={activeDate} group={group} label={label} displayLabel={displayLabel} locationName={locationName}/>;
-            };
             const StatusBadge = ({ status, onClick, isEditing, trueLabel = 'Compliant', actionLabel }) => (
                 <button type="button" disabled={!isEditing} onClick={onClick} aria-label={actionLabel} className={`overview-check-badge px-3 py-1 rounded-full flex items-center gap-1.5 transition-all ${status ?"bg-emerald-900/40 text-emerald-400 border border-emerald-500/30" :"bg-amber-900/40 text-amber-400 border border-amber-500/30"} ${isEditing ?"hover:scale-105 cursor-pointer ring-2 ring-transparent hover:ring-indigo-500/50" :""}`}>
                     {status ? <CheckCircle2 className="w-3 h-3" /> : <Info className="w-3 h-3" />} {status ? trueLabel :"Pending"}
@@ -25774,14 +25783,11 @@ function LeadershipAccessPage(){
                                                     const routeUpdatePending = item.status !== true && activeDate === preloadClock.dateKey && Object.values(routeUpdateComplianceLabels).includes(item.label);
                                                     const canEmail = routeUpdatePending && !isLoading && canEditSection('overview') && !routeUpdateEmailNotice?.busy;
                                                     return (
-                                                        <div key={idx} className="dashboard-compliance-item h-full bg-slate-900/30 px-4 py-3 rounded-lg border border-slate-700">
-                                                            <div className="flex items-center justify-between gap-4">
-                                                                <span className="dashboard-card-title overview-check-label text-slate-300 block">{displayComplianceLabel(displayLabel)}</span>
-                                                                <StatusBadge status={item.status} isEditing={routeUpdatePending ? canEmail : isEditing}
-                                                                    actionLabel={canEmail ? 'Pending. Open Outlook for ' + getRouteUpdateSubject(activeDate, displayComplianceLabel(displayLabel)) : undefined}
-                                                                    onClick={routeUpdatePending ? () => emailRouteUpdate(item.label) : () => { const nd = JSON.parse(JSON.stringify(data)); nd.loadout.compliance[idx].status = !nd.loadout.compliance[idx].status; setData(nd); }} />
-                                                            </div>
-                                                            {renderChecklistHistory('loadout.compliance',item.label,displayComplianceLabel(displayLabel))}
+                                                        <div key={idx} className="dashboard-compliance-item flex items-center justify-between h-full bg-slate-900/30 px-4 py-3 rounded-lg border border-slate-700 gap-4">
+                                                            <span className="dashboard-card-title overview-check-label text-slate-300 block">{displayComplianceLabel(displayLabel)}</span>
+                                                            <StatusBadge status={item.status} isEditing={routeUpdatePending ? canEmail : isEditing}
+                                                                actionLabel={canEmail ? 'Pending. Open Outlook for ' + getRouteUpdateSubject(activeDate, displayComplianceLabel(displayLabel)) : undefined}
+                                                                onClick={routeUpdatePending ? () => emailRouteUpdate(item.label) : () => { const nd = JSON.parse(JSON.stringify(data)); nd.loadout.compliance[idx].status = !nd.loadout.compliance[idx].status; setData(nd); }} />
                                                         </div>
                                                     );
                                                 })}
@@ -25872,12 +25878,9 @@ function LeadershipAccessPage(){
                                                 const labelKey = displayLabel.trim().toLowerCase();
                                                 if (labelKey === 'action center clear' || labelKey === 'all routes confirmed') return null;
                                                 return (
-                                                    <div key={idx}>
-                                                        <div className="flex items-center justify-center gap-3 text-xs font-bold uppercase">
-                                                            <span className="dashboard-card-title overview-check-label">{displayLabel}</span>
-                                                            <StatusBadge status={item.status} isEditing={isEditing} onClick={() => { const nd = JSON.parse(JSON.stringify(data)); nd.endOfDay.admin[idx].status = !nd.endOfDay.admin[idx].status; setData(nd); }} />
-                                                        </div>
-                                                        {renderChecklistHistory('endOfDay.admin',item.label)}
+                                                    <div key={idx} className="flex items-center justify-center gap-3 text-xs font-bold uppercase">
+                                                        <span className="dashboard-card-title overview-check-label">{displayLabel}</span>
+                                                        <StatusBadge status={item.status} isEditing={isEditing} onClick={() => { const nd = JSON.parse(JSON.stringify(data)); nd.endOfDay.admin[idx].status = !nd.endOfDay.admin[idx].status; setData(nd); }} />
                                                     </div>
                                                 );
                                             })}
@@ -25888,12 +25891,9 @@ function LeadershipAccessPage(){
                                         <div className="dashboard-card-title px-4 py-3 bg-slate-900/50 border-b border-slate-700 text-slate-100">End-of-Day Final Tasks</div>
                                         <div className="p-4 space-y-4 flex-1 flex flex-col justify-center">
                                             {(data.midDay?.status || []).map((item, idx) => (
-                                                <div key={idx} className="mx-auto w-full max-w-[22rem]">
-                                                    <div className="flex items-center justify-between gap-2 text-left text-xs font-bold uppercase [&>button]:shrink-0">
-                                                        <span className="dashboard-card-title overview-check-label text-slate-300">{String(item.label)}</span>
-                                                        <StatusBadge status={item.status} isEditing={isEditing} onClick={() => { const nd = JSON.parse(JSON.stringify(data)); nd.midDay.status[idx].status = !nd.midDay.status[idx].status; setData(nd); }} />
-                                                    </div>
-                                                    {renderChecklistHistory('midDay.status',item.label)}
+                                                <div key={idx} className="mx-auto flex w-full max-w-[22rem] items-center justify-between gap-2 text-left text-xs font-bold uppercase [&>button]:shrink-0">
+                                                    <span className="dashboard-card-title overview-check-label text-slate-300">{String(item.label)}</span>
+                                                    <StatusBadge status={item.status} isEditing={isEditing} onClick={() => { const nd = JSON.parse(JSON.stringify(data)); nd.midDay.status[idx].status = !nd.midDay.status[idx].status; setData(nd); }} />
                                                 </div>
                                             ))}
                                         </div>
@@ -27502,6 +27502,8 @@ function LeadershipAccessPage(){
                                     {canManageRecords && settingsTab === 'history' && (
                                         <div className="space-y-4">
                                             <div><h3 className="font-bold text-white">Activity History</h3><p className="text-sm text-slate-400 mt-1">See who did what, when it happened, and what changed. Open an entry for all its actions.</p><button type="button" onClick={()=>setSettingsTab('dataManagement')} className="mt-3 rounded-lg border border-slate-600 px-3 py-2 text-xs font-bold text-slate-200">Manage history cleanup</button></div>
+                                            {settingsReady && user?.uid && auth.currentUser?.uid===user.uid && canManageLocationRecords(user) &&
+                                                <ChecklistAuditFilter key={JSON.stringify([user.uid,appId,activeDate])} data={data} date={activeDate} locationName={locationName} displayComplianceLabel={displayComplianceLabel}/>}
                                             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
                                                 <label className="text-xs font-bold text-slate-300">Search<input type="search" value={auditFilters.search} onChange={event => setAuditFilters({ ...auditFilters, search: event.target.value })} placeholder="Name, route, message, or action" className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-950 p-2 text-sm font-normal" /></label>
                                                 <label className="text-xs font-bold text-slate-300">User<select value={auditFilters.user} onChange={event => setAuditFilters({ ...auditFilters, user: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-950 p-2 text-sm font-normal"><option value="">All users</option>{[...new Map(auditEvents.map(item => [item.actorUid, item.actorName])).entries()].map(([uid, name]) => <option key={uid} value={uid}>{name}</option>)}</select></label>
