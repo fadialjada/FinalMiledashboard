@@ -820,6 +820,30 @@
         .balanced-picture-theme footer [class*="hover:bg-indigo-900"]:hover {
             background-color: #354256 !important;
         }
+        .master-list-tabs {
+            display: grid;
+            grid-auto-flow: column;
+            grid-auto-columns: minmax(max-content, 1fr);
+            flex: none;
+            overflow-x: auto;
+        }
+        .master-list-tabs > button {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 2.75rem;
+            padding: .5rem .25rem;
+            white-space: nowrap;
+            line-height: 1.25;
+        }
+        @media (max-width: 420px) {
+            .master-list-tabs > button {
+                padding-inline: .0625rem;
+                font-size: clamp(.625rem, 3vw, .6875rem);
+                letter-spacing: .025em;
+            }
+        }
+
         /* Balanced picture theme: remove remaining purple from Manage Master Lists */
         .balanced-picture-theme [class*="bg-indigo-900"],
         .balanced-picture-theme [class*="bg-indigo-600/20"],
@@ -8910,7 +8934,7 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
         const locationClockLabel = () => LOCATION_CLOCKS[ACTIVE_LOCATION_TIME_ZONE].label;
         let activeLocationAppearanceUid = null, activeLocationAdminUid = null, locationRolePolicyActive = false;
         const LOCATION_OPERATIONAL_RECORDS = ["dailyRecaps","weeklyBonuses","officeSchedules","preloadSchedules","config"];
-        const LOCATION_MASTER_FIELDS = ["contractors","drivers","helpers","parkingAssignments","billingCompaniesForExport","lastUpdatedAt","lastUpdatedBy"];
+        const LOCATION_MASTER_FIELDS = ["contractors","drivers","helpers","parkingAssignments","metricsNameLinks","billingCompaniesForExport","lastUpdatedAt","lastUpdatedBy"];
         const LOCATION_ALERT_FIELDS = ["soundSettings","ringSettings","managerAlertSettings"];
         const locationRecordBackupKey = (kind,id,deleted) => kind+':'+id+(deleted?':deleted':'');
         const isActiveLocationAdmin = account => Boolean(activeLocationAdminUid && activeLocationAdminUid === account?.uid);
@@ -9791,6 +9815,7 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
                 delete edited.driverRosterId;delete edited.metricRosterId;delete edited.rosterId;
                 edited.metricReportName=rows[index].metricReportName || metricsPersonName(rows[index]);
                 edited.metricNameConfirmed=true;
+                delete edited.metricAutoSpelling;
             }
             const updatedRows = rows.map((row, i) => i === index ? edited : row);
             const tracker = { ...data.metricsTracker, [tab]: updatedRows };
@@ -9946,14 +9971,17 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
                 if (!rows.length && !totals) throw new Error('No metrics were found in the pasted table.');
                 return {rows,totals};
             };
-            const reviewNames = (report,people) => report.rows.map(row=>{
+            const matchReportName = (row,people) => {
                 const source=metricsPersonName(row),key=normalizeContactNameKey(source);
                 if (!key) throw new Error('A report row has no readable driver name.');
-                const name=people.importName(source),ids=people.importIdTargets(row);
+                const exact=people.importName(source),ids=people.importIdTargets(row);
+                const spelling=people.matchImportSpelling(key,exact,ids);
+                const name=spelling || exact;
                 if (ids.length>1 || (name && ids.length && ids[0]!==normalizeContactNameKey(name)))
                     throw new Error('The saved DriverKey and name disagree for '+source+'. Check the source report and saved names.');
-                return {source,name,driverKey:row.metricDriverKey || '',idTarget:ids[0] || ''};
-            });
+                return {source,name,autoSpelling:!!spelling,driverKey:row.metricDriverKey || '',idTarget:ids[0] || ''};
+            };
+            const reviewNames = (report,people) => report.rows.map(row=>matchReportName(row,people));
             const apply = (data,tab,report,people,selections=[],paste=false) => {
                 if (!['wtd','mtd'].includes(tab) || (!report?.rows?.length && !(paste && report?.totals)) || (!paste && !report.totals))
                     throw new Error('Choose a complete WTD or MTD report.');
@@ -9968,7 +9996,8 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
                 };
                 existing.forEach((row,i)=>{
                     const name=metricsPersonName(row);
-                    for (const label of [name,row.metricReportName,people.importName(name),...confirmedMetricSpellings(row)]) indexSaved(byName,normalizeContactNameKey(label),i);
+                    const canonical=row.metricNameConfirmed || !normalizeContactNameKey(name) ? people.importName(name) : matchReportName(row,people).name;
+                    for (const label of [name,row.metricReportName,canonical,...confirmedMetricSpellings(row)]) indexSaved(byName,normalizeContactNameKey(label),i);
                     indexSaved(byId,text(row.metricDriverKey),i);
                 });
                 for (const [i,row] of report.rows.entries()) {
@@ -9978,7 +10007,7 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
                     const sourceKey=normalizeContactNameKey(source);
                     if (seenSources.has(sourceKey)) throw new Error('Two report rows have the same name ('+source+'). Check the source report.');
                     seenSources.add(sourceKey);
-                    if (people.duplicateRosterNames.has(key)) throw new Error('Two roster entries share the name '+target+'. Give them distinct names in the directory before importing.');
+                    if (people.duplicateRosterNames.has(key)) throw new Error('Two roster entries in the same role match '+target+'. Review those entries before importing.');
                     if (idTarget && idTarget!==key) throw new Error('DriverKey '+driverKey+' is linked to a different driver. Check the match for '+source+'.');
                     if (seen.has(key) || (driverKey && seenIds.has(driverKey))) throw new Error('Two report rows match '+target+' or share a DriverKey. Check both rows.');
                     seen.add(key);if (driverKey) seenIds.add(driverKey);
@@ -9994,12 +10023,22 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
                     if (needsOriginalTotal && (!saved || fields.some(field=>text(saved[field])!==text(row[field]))))
                         throw new Error('This period already has a report Total. Include the updated Total row when pasting changed scores.');
                     const item={...saved,...row,id:saved?.id ?? row.id ?? (globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2))};
+                    const driverId=people.driverRosterIds.get(key);
+                    if (driverId!==undefined) {
+                        const savedIds=[item.driverRosterId,item.metricRosterId,item.rosterId].filter(id=>id!=null && id!=='');
+                        if (savedIds.some(id=>String(id)!==driverId))
+                            throw new Error('The saved driver assignment for '+target+' differs from the driver roster. Review the Metrics row before importing.');
+                        item.driverRosterId=driverId;
+                        item.metricRosterId=driverId;
+                    }
                     if (target!==source) {
                         const parts=target.split(/\s+/),firstWords=text(row.firstName).split(/\s+/).length;
                         const split=firstWords<parts.length && normalizeContactNameKey(parts.slice(0,firstWords).join(' '))===normalizeContactNameKey(row.firstName) ? firstWords : 1;
                         item.firstName=parts.slice(0,split).join(' ');item.lastName=parts.slice(split).join(' ');
                     }
                     item.metricNameConfirmed=true;
+                    if (review[i].autoSpelling) item.metricAutoSpelling=true;
+                    else delete item.metricAutoSpelling;
                     item.metricReportName=source;
                     const otherSpellings=confirmedMetricSpellings(saved || {}).filter(label=>label!==source);
                     if (otherSpellings.length) item.metricReportAliases=otherSpellings;
@@ -13214,6 +13253,8 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
                     throw new Error('Only the primary dashboard owner can change ring settings.');
             }
             if (kind === 'teamTasks') { validateTeamTaskWrite(before, after, operation, auth.currentUser, taskAssigneeOnly); return; }
+            if (kind==='config' && !sameSavedValue(before?.metricsNameLinks,after?.metricsNameLinks) && !canManageLocationRecords(auth.currentUser))
+                throw new Error('Only the owner or a warehouse admin can change Metrics name links.');
             if (isOwnerAccount(auth.currentUser)) return;
             if(kind==='accessProfiles'){
                 const uid=after?.uid||before?.uid;userAdministrationTarget(uid);
@@ -14845,11 +14886,15 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
             columns:[{label:'Data date',csvLabel:'Data Date',type:'date',width:16},{label:'Import date',csvLabel:'Import Date',type:'datetime',width:25},{label:'Number of routes',csvLabel:'Number of Routes',type:'integer',width:20},{label:'Number of orders',csvLabel:'Number of Orders',type:'integer',width:20},...['Uniform','On-time dispatch','ETA met','Completed routes','On-time delivery','Execution score'].map((label,index)=>({label:label+' (%)',csvLabel:['Uniform%','OnTimeDispatch%','ETAMet%','CompletedRoutes%','OTD%','ExecutionScore%'][index],type:'percent',width:21}))],
             rows:records.map(record=>{const kpi=getKpis(record);return [record.date,record.lastUpdatedAt||'N/A',kpi.routes,kpi.orders,...[kpi.uniformPerc,kpi.offDockPerc,kpi.etaPerc,kpi.compPerc,kpi.otd,kpi.executionScore].map(value=>formatNumber(value))];})
         });
-        const metricsDataReport = (records,type,start='',end='') => ({
+        const metricsDataReport = (records,type,start='',end='',display=row=>row) => ({
             percentSuffix:true,
             title:type==='feedback'?'Driver feedback':type==='wtd'?'Week-to-date driver metrics':'Month-to-date driver metrics',sheetName:type==='feedback'?'Feedback':type.toUpperCase(),context:dataReportDates(start,end),filename:'Final_Mile_'+type.toUpperCase()+'_'+dataReportFilenameRange(start,end),freezeColumns:type==='feedback'?4:3,
             columns:type==='feedback'?[{label:'Data date',csvLabel:'Data Date',type:'date',width:16},{label:'Feedback date',csvLabel:'Feedback Date',type:'date',width:18},{label:'First name',csvLabel:'First Name',type:'text',width:24},{label:'Last name',csvLabel:'Last Name',type:'text',width:24},{label:'Delivery type',csvLabel:'Delivery Type',type:'text',width:24},{label:'Score',type:'decimal',width:15},{label:'Order number',csvLabel:'Order Number',type:'text',width:24},{label:'Comment',type:'details',width:75}]:[{label:'Data date',csvLabel:'Data Date',type:'date',width:16},{label:'First name',csvLabel:'First Name',type:'text',width:24},{label:'Last name',csvLabel:'Last Name',type:'text',width:24},{label:'Survey count',csvLabel:'Survey Count',type:'integer',width:18},{label:'Survey average',csvLabel:'Survey AVG',type:'decimal',width:20},{label:'On-time delivery (%)',csvLabel:'OnTime%',type:'percent',width:23},{label:'Completion (%)',csvLabel:'Completion %',type:'percent',width:22},{label:'Exchange (%)',csvLabel:'Exchange %',type:'percent',width:20}],
-            rows:records.flatMap(record=>(record.metricsTracker?.[type]||[]).map(row=>type==='feedback'?[record.date,row.date||'',row.firstName||'',row.lastName||'',row.type||'',row.score??'',row.orderNum??'',row.comment||'']:[record.date,row.firstName||'',row.lastName||'',row.surveyCnt??'',row.surveyAvg??'',row.onTime??'',row.completion??'',row.exchange??'']))
+            rows:records.flatMap(record=>(record.metricsTracker?.[type]||[]).map(row=>{
+                if (type==='feedback') return [record.date,row.date||'',row.firstName||'',row.lastName||'',row.type||'',row.score??'',row.orderNum??'',row.comment||''];
+                const name=display(row);
+                return [record.date,name.firstName||'',name.lastName||'',row.surveyCnt??'',row.surveyAvg??'',row.onTime??'',row.completion??'',row.exchange??''];
+            }))
         });
         const issueDataReport = (entries,filters) => {
             const matrix=issueReviewExportRows(entries),widths=[16,28,24,24,46,52,27,85];
@@ -20415,13 +20460,73 @@ function LeadershipAccessPage(){
         };
 
         const metricsPersonName = row => [row.firstName,row.lastName].filter(Boolean).join(' ').trim();
+        const metricsLinkContacts = master => ['drivers','helpers'].flatMap(role=>
+            (master?.[role] || []).filter(person=>person?.id!=null && person.id!=='' && person.name)
+                .map(person=>({key:role+'/'+person.id,role,id:String(person.id),name:person.name})));
+        const metricsReportingDirectory = master => {
+            const contacts=new Map(metricsLinkContacts(master).map(person=>[person.key,person]));
+            const links=new Map((master?.metricsNameLinks || []).map(link=>[link.id,link]));
+            const personFor=row=>{
+                const link=links.get(normalizeContactNameKey(row.metricReportName)) || links.get(normalizeContactNameKey(metricsPersonName(row)));
+                return link && contacts.get(link.contactKey);
+            };
+            const display=(row,fallback=value=>value)=>{
+                const person=personFor(row);
+                if (!person) return fallback(row);
+                const [firstName,...last]=person.name.trim().split(/\s+/);
+                return {...row,firstName,lastName:last.join(' '),metricReportName:row.metricReportName || metricsPersonName(row)};
+            };
+            return {links,personFor,display};
+        };
+        const updateMetricsNameLink = (master,reportName,contactKey,expectedKey='') => {
+            const label=String(reportName || '').trim().replace(/\s+/g,' '),id=normalizeContactNameKey(label);
+            if (!id || label.length>160) throw new Error('Enter the name as it appears on the Metrics report.');
+            const links=master.metricsNameLinks || [],current=links.find(link=>link.id===id);
+            if ((current?.contactKey || '')!==expectedKey) {
+                if ((current?.contactKey || '')===contactKey) return links;
+                throw new Error('This link changed. Reopen it before saving.');
+            }
+            const other=links.filter(link=>link.id!==id);
+            if (!contactKey) return other;
+            const contacts=metricsLinkContacts(master),person=contacts.find(contact=>contact.key===contactKey);
+            if (!person) throw new Error('Choose a person from this warehouse roster.');
+            const target=normalizeContactNameKey(person.name);
+            if (contacts.filter(contact=>contact.role===person.role && normalizeContactNameKey(contact.name)===target).length>1)
+                throw new Error('More than one person in this roster role has that name. Older routes cannot distinguish them.');
+            if (id===target) throw new Error('The report already uses this person’s roster name.');
+            if (other.some(link=>link.contactKey===contactKey || normalizeContactNameKey(link.driverName)===target || link.id===target || normalizeContactNameKey(link.driverName)===id))
+                throw new Error('One of these names already has a link. Edit the existing link first.');
+            return [...other,{id,reportName:label,contactKey,driverName:person.name}];
+        };
         const confirmedMetricSpellings = row => row.metricNameConfirmed
-            ? [...new Set([row.metricReportName,...(Array.isArray(row.metricReportAliases) ? row.metricReportAliases : [])].filter(Boolean))]
+            ? [...new Set([!row.metricAutoSpelling && row.metricReportName,...(Array.isArray(row.metricReportAliases) ? row.metricReportAliases : [])].filter(Boolean))]
             : [];
+        const plausibleMetricSpelling = (key, candidate) => {
+            const source=key.split(' '),target=candidate.split(' ');
+            if (source.length<2 || !source.some(word=>word.length>=3) || /\d/.test(key+candidate)) return false;
+            if (findSurveyNameMatch(key,new Set([candidate]))) return true;
+            if (source.length!==target.length) return false;
+            // An exact name component anchors a typo or a shortened spelling in the other component.
+            const matches=parts=>{
+                const differences=parts.map((word,i)=>word===target[i] ? -1 : i).filter(i=>i>=0);
+                if (differences.length!==1 || !parts.some((word,i)=>word.length>=3 && word===target[i])) return false;
+                const i=differences[0],short=parts[i],long=target[i];
+                if (isSingleContactNameEdit(short,long)) return true;
+                const missing=long.length-short.length;
+                if (missing<=0 || short.length<3) return false;
+                if (short.length>=4 && long.startsWith(short)) return true;
+                if (missing>2 || (missing===2 && short.length<4)) return false;
+                let kept=0;
+                for (const letter of long) if (letter===short[kept]) kept++;
+                return kept===short.length;
+            };
+            return matches(source) || (source.length===2 && matches([source[1],source[0]]));
+        };
         const createMetricsPeople = (master, history, nameMappings, location, throughDate, currentTracker) => {
             const labels = new Map(), roster = new Set(), candidates = new Set(), routes = new Set(), partners = new Map();
             const aliases = new Map(), corrections = new Map(), overrides = new Map(), reportIds = new Map();
             const confirmedNames = new Set(), confirmedReports = new Map(), duplicateRosterNames = new Set();
+            const reporting=metricsReportingDirectory(master),metricLink=reporting.personFor;
             const remember = (value, preferred = false) => {
                 const label = String(value || '').trim().replace(/\s+/g,' '), key = normalizeContactNameKey(label);
                 if (key && (preferred || !labels.has(key))) labels.set(key,label);
@@ -20465,12 +20570,24 @@ function LeadershipAccessPage(){
                 learn(day.metricsTracker);
             }
             learn(currentTracker);
-            for (const person of [...(master?.drivers || []), ...(master?.helpers || [])]) {
-                const key=remember(person?.name,true);
-                if (!key) continue;
-                if (roster.has(key)) duplicateRosterNames.add(key);
-                roster.add(key);
-                for (const alias of person.nameAliases || []) link(aliases,alias,person.name);
+            const helperNames=new Set(), driverNames=new Set(), driverRosterIds=new Map();
+            // A driver report uses the driver entry when the same name also appears on the helper list.
+            // Visit drivers last to keep the driver's display spelling and same-role ambiguity.
+            for (const role of ['helpers','drivers']) {
+                const seen=role==='drivers' ? driverNames : helperNames;
+                for (const person of master?.[role] || []) {
+                    const key=remember(person?.name,true);
+                    if (!key) continue;
+                    if (role==='drivers' && !seen.has(key)) {
+                        if (helperNames.has(key)) duplicateRosterNames.delete(key);
+                        if (person.id!=null && person.id!=='' && person.enabled!==false && person.archived!==true)
+                            driverRosterIds.set(key,String(person.id));
+                    }
+                    if (seen.has(key)) duplicateRosterNames.add(key);
+                    seen.add(key);
+                    roster.add(key);
+                    for (const alias of person.nameAliases || []) link(aliases,alias,person.name);
+                }
             }
             for (const [from,to] of Object.entries(nameMappings || {})) link(overrides,from,to);
             const localAliases = location === 'austin' ? new Map([
@@ -20494,7 +20611,7 @@ function LeadershipAccessPage(){
                 return key ? null : '';
             };
             const full = key => key && !/\d/.test(key) && key.split(' ').filter(word=>word.length>1).length>=2;
-            // Imports only trust an exact directory name or an explicit link. Fuzzy results are suggestions.
+            // Exact names and explicit decisions take precedence over spelling inference.
             const importTargets = new Set([...roster,...confirmedNames,...[...routes].filter(full)]);
             for (const links of [aliases,corrections,overrides]) for (const targets of links.values())
                 for (const key of targets) importTargets.add(key);
@@ -20518,7 +20635,7 @@ function LeadershipAccessPage(){
                     const targets=new Set([...(aliases.get(key)||[]),...(corrections.get(key)||[]),...(overrides.get(key)||[])]);
                     if (localAliases.has(key) && !roster.has(key)) targets.add(normalizeContactNameKey(localAliases.get(key)));
                     if (duplicateRosterNames.has(key) || targets.size>1 || (targets.size && (roster.has(key)||confirmedNames.has(key)))) return null;
-                    if (!targets.size) return importTargets.has(key) ? labels.get(key) : '';
+                    if (!targets.size) return reporting.links.get(key)?.reportName || (importTargets.has(key) ? labels.get(key) : '');
                     key=targets.values().next().value;
                 }
                 return null;
@@ -20536,6 +20653,16 @@ function LeadershipAccessPage(){
             }
             const cache = new Map();
             const workedTogether = (key,target) => [...(partners.get(key) || [])].some(other=>confirmedKey(other)===target);
+            const matchImportSpelling = (key,exact,ids) => {
+                // Old routes can repeat a report typo. A roster name or an explicit decision takes precedence.
+                const routeOnly=routes.has(key) && !roster.has(key) && !confirmedNames.has(key) && !reporting.links.has(key) &&
+                    normalizeContactNameKey(exact)===key && !ids.includes(key);
+                if (exact!=='' && !routeOnly) return '';
+                const possible=[...importTargets].filter(candidate=>candidate!==key && plausibleMetricSpelling(key,candidate));
+                const chosen=possible.length===1 ? possible[0] : possible.find(candidate=>candidate===ids[0]);
+                if ((!roster.has(chosen) && !confirmedNames.has(chosen)) || workedTogether(key,chosen)) return '';
+                return importName(chosen) || '';
+            };
             const resolve = value => {
                 const raw=normalizeContactNameKey(value);
                 if (confirmedNames.has(raw)) return labels.get(raw);
@@ -20574,13 +20701,15 @@ function LeadershipAccessPage(){
                 return {...row,firstName:parts.slice(0,split).join(' '),lastName:parts.slice(split).join(' '),metricReportName:row.metricReportName || source};
             };
             const needsReview = row => {
+                if (metricLink(row)) return false;
                 if (row.metricNameConfirmed) return false;
                 if (!candidates.size) return false;
                 const byId=idMatch(row);
                 return !(byId===undefined ? resolve(metricsPersonName(row)) : byId);
             };
-            return {resolve, format, idMatch, needsReview, confirmedKey, workedTogether, roster:canonicalRoster,
-                importName, importChoices, importIdTargets, duplicateRosterNames, importRoster:roster};
+            const displayMetric=row=>reporting.display(row,format);
+            return {resolve, format, displayMetric, metricLink, idMatch, needsReview, confirmedKey, workedTogether, roster:canonicalRoster,
+                importName, matchImportSpelling, importChoices, importIdTargets, duplicateRosterNames, driverRosterIds, importRoster:roster};
         };
 
         // November 16–22 was already paid. Keep its original calculation and those of earlier weeks.
@@ -20633,8 +20762,10 @@ function LeadershipAccessPage(){
             const people=directory || createMetricsPeople(master,history,nameMappings,location,period.throughDate);
             const names=new Set(people.roster);
             const personKey=people.confirmedKey;
-            const rawKeys=metrics.map(row=>normalizeContactNameKey(metricsPersonName(row)));
-            const metricKeys=metrics.map(row=>{
+            const linked=metrics.map(row=>people.metricLink(row));
+            const rawKeys=metrics.map((row,i)=>normalizeContactNameKey(linked[i]?.name || metricsPersonName(row)));
+            const metricKeys=metrics.map((row,i)=>{
+                if (linked[i]) return rawKeys[i];
                 if (row.metricNameConfirmed) return normalizeContactNameKey(metricsPersonName(row));
                 if (people.idMatch(row)===null) return '';
                 const label=metricsPersonName(people.format(row));
@@ -20707,6 +20838,19 @@ function LeadershipAccessPage(){
             const byRow = keys.map((key,index) => {
                 const source = metricKeys[index];
                 if (!source || key === null || (claims.get(key)>1 && (key!==rawKeys[index] || exactClaims.get(key)>1))) return null;
+                if (linked[index]) {
+                    const person=linked[index];
+                    let sum=0;
+                    for (const route of routes) {
+                        const driverMatches=person.role==='drivers' && route.driverRosterId!=null && route.driverRosterId!==''
+                            ? String(route.driverRosterId)===person.id : routePerson(personKey(route.driver))===source;
+                        if (!driverMatches && routePerson(personKey(route.helper))!==source) continue;
+                        const stops=surveyNumber(route.stops);
+                        if (stops===null) return null;
+                        sum+=stops;
+                    }
+                    return sum;
+                }
                 if (byPerson.has(key)) return byPerson.get(key);
                 if (previouslyAssigned.has(source)) return 0;
                 // A rostered person can have no assignments, or several possible name matches.
@@ -20825,7 +20969,7 @@ function LeadershipAccessPage(){
                 {rows.length === 0 ? <p className="p-4 text-sm">No {period.toUpperCase()} data available.</p> : <>
                     <div className="fold-metrics-head"><span>Driver</span><span className="fold-metrics-number">Surveys</span><span className="fold-metrics-number">Response rate</span></div>
                     {rows.map((row,index) => {
-                        const name = people?.format(row) || row;
+                        const name = people?.displayMetric?.(row) || people?.format(row) || row;
                         const driverStops = stops?.byRow[index];
                         const exchange = driverExchangeRate(row,driverStops);
                         return <details key={row.id || [row.firstName,row.lastName,index].join('|')}>
@@ -20840,6 +20984,55 @@ function LeadershipAccessPage(){
                     })}
                     {totals && <div className="fold-metrics-total"><span>Grand Total<small>{stops?.total ?? 0} stops</small></span><span className="fold-metrics-number">{surveyNumber(totals.surveyCnt) ?? 0}</span><SurveyResponseBar count={totals.surveyCnt} stops={stops?.total} period={period} total/></div>}
                 </>}
+            </section>;
+        }
+        function MetricsNameLinksPanel({master,history,tracker,onSave}) {
+            const [report,setReport]=useState(''),[target,setTarget]=useState(''),[editing,setEditing]=useState(null);
+            const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('');
+            const contacts=useMemo(()=>metricsLinkContacts(master).sort((a,b)=>a.name.localeCompare(b.name)),[master]);
+            const links=master.metricsNameLinks || [];
+            const reports=useMemo(()=>{
+                const names=new Set();
+                for (const data of [tracker,...history.map(day=>day.metricsTracker)])
+                    for (const period of ['wtd','mtd']) for (const row of data?.[period] || [])
+                        names.add(row.metricReportName || metricsPersonName(row));
+                return [...names].filter(Boolean).sort((a,b)=>a.localeCompare(b));
+            },[history,tracker]);
+            const reset=()=>{setReport('');setTarget('');setEditing(null);};
+            const save=async(label,contact,expected)=>{
+                setBusy(true);setError('');setMessage('');
+                try {
+                    await onSave(label,contact,expected);
+                    reset();setMessage(contact?'Name link saved.':'Name link removed.');
+                } catch (err) {setError(err.message || 'The name link could not be saved.');}
+                finally {setBusy(false);}
+            };
+            const field='mt-1 block w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white';
+            return <section className="space-y-4" aria-label="Link Names">
+                <h3 className="text-base font-bold text-white">Link Names</h3>
+                <p className="text-sm text-slate-300">Weekly and monthly Metrics will show the person you choose and count their route stops for each reporting period, including past weeks.</p>
+                <form className="grid gap-3 sm:grid-cols-2" onSubmit={event=>{event.preventDefault();save(report,target,editing?.contactKey || '');}}>
+                    <label className="text-sm text-slate-300">Name on outside report
+                        <input required maxLength={160} list="metrics-link-report-names" value={report} disabled={busy || !!editing} onChange={event=>setReport(event.target.value)} className={field}/>
+                        <datalist id="metrics-link-report-names">{reports.map(name=><option key={name} value={name}/>)}</datalist>
+                    </label>
+                    <label className="text-sm text-slate-300">Show in Metrics as
+                        <select required value={target} disabled={busy} onChange={event=>setTarget(event.target.value)} className={field}>
+                            <option value="">Choose one person</option>{contacts.map(contact=><option key={contact.key} value={contact.key}>{contact.name} · {contact.role==='drivers'?'Driver':'Helper'}</option>)}
+                        </select>
+                    </label>
+                    <div className="flex gap-3">
+                        <button type="submit" disabled={busy || !report.trim() || !target} className="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-bold text-white disabled:opacity-50">Save link</button>
+                        {editing && <button type="button" disabled={busy} onClick={reset} className="text-sm text-slate-300">Cancel</button>}
+                    </div>
+                </form>
+                {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
+                {message && <p role="status" className="text-sm text-slate-300">{message}</p>}
+                {links.map(link=><div key={link.id} className="flex flex-wrap items-center gap-3 border-t border-slate-700 pt-3 text-sm text-slate-200">
+                    <span className="mr-auto">{link.reportName} → {contacts.find(contact=>contact.key===link.contactKey)?.name || link.driverName}</span>
+                    <button disabled={busy} onClick={()=>{setEditing(link);setReport(link.reportName);setTarget(link.contactKey);setMessage('');setError('');}}>Edit</button>
+                    <button disabled={busy} onClick={()=>save(link.reportName,'',link.contactKey)}>Remove link</button>
+                </div>)}
             </section>;
         }
         const App = () => {
@@ -22970,7 +23163,7 @@ function LeadershipAccessPage(){
             };
             const exportToCSV = () => { if(filteredHistoryData.length)performDataExport(summaryDataReport(filteredHistoryData,historyDateFrom,historyDateTo,calculateKPIs,toFixedSafe)); };
             const exportHistoryRoutesToCSV = () => { if(filteredHistoryData.length)performDataExport(routeDataReport(filteredHistoryData,{start:historyDateFrom,end:historyDateTo})); };
-            const exportHistoricalMetricsToCSV = type => { if(filteredHistoryData.length)performDataExport(metricsDataReport(filteredHistoryData,type,historyDateFrom,historyDateTo)); };
+            const exportHistoricalMetricsToCSV = type => { if(filteredHistoryData.length)performDataExport(metricsDataReport(filteredHistoryData,type,historyDateFrom,historyDateTo,metricsReportingDirectory(masterLists).display)); };
             const exportCurrentRoutesToCSV = () => { if(data.routeTable?.length)performDataExport(routeDataReport([{date:activeDate,routeTable:data.routeTable}],{current:true,date:activeDate})); };
 
             const handleDownloadScreenshot = async () => {
@@ -23261,6 +23454,22 @@ function LeadershipAccessPage(){
                 });
             };
             const canOpenMasterLists = Boolean(user);
+            const saveMetricsNameLink=async(reportName,contactKey,expectedKey)=>{
+                const uid=user?.uid;
+                const checkAccess=()=>{
+                    if (!uid || auth.currentUser?.uid!==uid || !canManageLocationRecords(auth.currentUser))
+                        throw new Error('Only the owner or a warehouse admin can save name links.');
+                };
+                checkAccess();
+                const ref=doc(db,'artifacts',appId,'public','data','config','masterLists');
+                await runTransaction(db,async transaction=>{
+                    const snap=await transaction.get(ref);
+                    checkAccess();
+                    if (!snap.exists()) throw new Error('The warehouse roster is unavailable.');
+                    const current=snap.data(),links=updateMetricsNameLink(current,reportName,contactKey,expectedKey);
+                    if (links!==current.metricsNameLinks) transaction.set(ref,{metricsNameLinks:links},{merge:true});
+                });
+            };
             const canEditMasterItem = canEditSection('masterLists') || (masterActiveTab === 'contractors' && canEditSection('contractorPlan'));
             const getSavedDisplayName = (currentUser) => cleanFirstName((currentUser?.uid===user?.uid?userName:'') || (masterLists.nameOverrides || {})[currentUser?.uid] || getDefaultUserName(currentUser));
             useEffect(()=>{
@@ -26547,7 +26756,7 @@ function LeadershipAccessPage(){
                                                     ) : (
                                                         <>
                                                             {data.metricsTracker[metricsSubTab].map((row, idx) => {
-                                                                const display = metricsPeople?.format(row) || row;
+                                                                const display = metricsPeople?.displayMetric(row) || row;
                                                                 const exchangeRate = driverExchangeRate(row, surveyStops?.byRow[idx]);
                                                                 return (
                                                                 <tr key={row.id || idx} {...metricsRowDrag.rowProps(idx)} className="hover:bg-slate-700/30 transition-colors group">
@@ -28021,26 +28230,26 @@ function LeadershipAccessPage(){
                                 <div className="dashboard-mobile-toolbar px-6 py-4 border-b border-slate-700 flex justify-between items-center bg-slate-800">
                                     <h2 className="text-lg font-black text-white flex items-center gap-2"><Settings className="w-5 h-5 text-indigo-400" /> {canEditSection('masterLists') ? 'Manage Master Lists' : 'Contractor Plan'}</h2>
                                     <div data-master-screenshot-ignore="true" className="flex items-center gap-2">
-                                        <button onClick={handleDownloadMasterScreenshot} className="p-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-400 hover:text-white transition-colors cursor-pointer" title="Download Master List Screenshot">
+                                        {masterActiveTab!=='linkNames' && <button onClick={handleDownloadMasterScreenshot} className="p-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-400 hover:text-white transition-colors cursor-pointer" title="Download Master List Screenshot">
                                             <Camera className="w-4 h-4" />
-                                        </button>
+                                        </button>}
                                         {masterActiveTab === 'contractors' && <button ref={truckAssignmentRequestTriggerRef} type="button" aria-label="Truck Assignment Request" title="Truck Assignment Request" disabled={isCapturing || editingMasterId !== null} onClick={() => { setTruckAssignmentDeliveryDate(getNextTruckAssignmentDate()); setIsTruckAssignmentRequestOpen(true); }} className="inline-flex items-center gap-2 rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-xs font-bold text-slate-300 hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"><Truck className="w-4 h-4" /><span className="hidden sm:inline">Truck Assignment Request</span></button>}
                                         <button onClick={() => setIsMasterFullscreen(!isMasterFullscreen)} className="p-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-400 hover:text-white transition-colors cursor-pointer" title={isMasterFullscreen ?"Restore Size" :"Maximize"}>
                                             {isMasterFullscreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
                                         </button>
-                                        <button disabled={!canEditMasterItem} onClick={() => setIsMasterEditing(!isMasterEditing)} className={`p-2 rounded-lg transition-colors cursor-pointer ${isMasterEditing ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-400 hover:text-white border border-slate-700'}`} title={canEditSection('masterLists') ? "Edit List" : "Edit Planned"}><Edit3 className="w-4 h-4" /></button>
+                                        {masterActiveTab!=='linkNames' && <button disabled={!canEditMasterItem} onClick={() => setIsMasterEditing(!isMasterEditing)} className={`p-2 rounded-lg transition-colors cursor-pointer ${isMasterEditing ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-400 hover:text-white border border-slate-700'}`} title={canEditSection('masterLists') ? "Edit List" : "Edit Planned"}><Edit3 className="w-4 h-4" /></button>}
                                         <button onClick={() => setIsMasterModalOpen(false)} className="text-slate-400 hover:text-white cursor-pointer p-2"><X className="w-5 h-5" /></button>
                                     </div>
                                 </div>
                                 
-                                <div className="dashboard-modal-tabs flex border-b border-slate-700 bg-slate-800/50 px-2">
-                                    {(canEditSection('masterLists') ? [{ id: 'contractors', label: 'Contractors' }, { id: 'drivers', label: 'Drivers' }, { id: 'helpers', label: 'Helpers' }] : [{ id: 'contractors', label: 'Contractors' }]).map(tab => (
-                                        <button key={tab.id} onClick={() => {setMasterActiveTab(tab.id);setMasterPhoneError('');}} className={`px-4 py-3 text-xs font-bold tracking-widest uppercase transition-colors border-b-2 cursor-pointer ${masterActiveTab === tab.id ? 'border-indigo-500 text-indigo-400' : 'border-transparent text-slate-400 hover:text-slate-200'}`}>{tab.label}</button>
+                                <div className="master-list-tabs border-b border-slate-700 bg-slate-800/50">
+                                    {[...(canEditSection('masterLists') ? [{ id: 'contractors', label: 'Contractors' }, { id: 'drivers', label: 'Drivers' }, { id: 'helpers', label: 'Helpers' }] : [{ id: 'contractors', label: 'Contractors' }]),...(canManageRecords?[{id:'linkNames',label:'Link Names'}]:[])].map(tab => (
+                                        <button key={tab.id} onClick={() => {setMasterActiveTab(tab.id);setMasterPhoneError('');}} className={`text-xs font-bold tracking-widest uppercase transition-colors border-b-2 cursor-pointer ${masterActiveTab === tab.id ? 'border-indigo-500 text-indigo-400' : 'border-transparent text-slate-400 hover:text-slate-200'}`}>{tab.label}</button>
                                     ))}
                                 </div>
 
                                 <div data-master-screenshot-scroll="true" className="master-list-scroll-area p-6 overflow-y-auto flex-1">
-                                    <div ref={masterScreenshotRef} data-master-screenshot-panel="true" className="bg-slate-900 rounded-2xl border border-slate-700 shadow-2xl p-4">
+                                    {masterActiveTab==='linkNames' ? (canManageRecords && <MetricsNameLinksPanel master={masterLists} history={historyData} tracker={data.metricsTracker} onSave={saveMetricsNameLink}/>) : <div ref={masterScreenshotRef} data-master-screenshot-panel="true" className="bg-slate-900 rounded-2xl border border-slate-700 shadow-2xl p-4">
                                         <div className="flex items-center justify-between gap-4 mb-4">
                                             <div className="flex items-center gap-3">
                                                 <Settings className="w-6 h-6 text-slate-100" />
@@ -28260,7 +28469,7 @@ function LeadershipAccessPage(){
                                             </div>
                                         </div>
                                     )}
-                                    </div>
+                                    </div>}
                                 </div>
                             </div>
                         </div>
