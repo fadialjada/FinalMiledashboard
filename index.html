@@ -19793,7 +19793,8 @@ const WeeklyBillingFinalReconciliation = ({draft,sourceReport,restoreSource,expo
                 </div>}
             </div>;
         };
-        const canEditWarehouseAddress = (context, account, site) => {
+        const canEditWarehouseAddress = (context, account, site) => canAdministerWarehouse(context, account, site);
+        const canAdministerWarehouse = (context, account, site) => {
             const user = auth.currentUser;
             const routeSite = new URLSearchParams(window.location.search).get('location');
             if (!user?.uid || user.uid !== account?.uid || user.uid !== context?.uid || user.uid.startsWith('drv_')
@@ -20300,7 +20301,7 @@ function LeadershipAccessPage(){
 
         const driverPortalAllowed = (action,account,kind) => {
             if (!account?.uid || account.uid.startsWith('drv_')) return false;
-            if (['driverProvision','contractorProvision','driverDisable','contractorDisable'].includes(action)) return canManageLocationRecords(account);
+            if (['listPortalAccess','changePortalPassword','changePortalEmail','driverProvision','contractorProvision','driverDisable','contractorDisable'].includes(action)) return canManageLocationRecords(account);
             const profile=accessProfilesCache.get(account.uid);
             if(action==='driverAcknowledgeArrival' || action==='driverDismissEvent')
                 return profile?.enabled===true && (canManageLocationRecords(account) || driverEventRouteView(account.uid,profile));
@@ -20331,11 +20332,16 @@ function LeadershipAccessPage(){
         const DriverStaffStatus = ({action}) => <>{action.error && <p role="alert" className="mt-2 text-xs text-rose-300">{action.error}</p>}{action.notice && <p role="status" className="mt-2 text-xs text-emerald-300">{action.notice}</p>}</>;
         const driverFieldClass='block mt-1 w-full rounded border border-slate-600 bg-slate-900 p-2 text-sm text-slate-100';
         const driverActionClass='rounded bg-indigo-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50';
-        const DriverPilotProvision = ({account,site,locationName,drivers,helpers=[],contractors,ready,call=driverStaffCall}) => {
+        const DriverPilotProvision = ({account,site,locationName,drivers,helpers=[],contractors,ready,onAccessChanged,call=driverStaffCall}) => {
             const permitted=driverPortalAllowed('driverProvision',account);
             const [role,setRole]=useState(''),[operation,setOperation]=useState('link'),[rosterId,setRosterId]=useState(''),[email,setEmail]=useState(''),[verified,setVerified]=useState('');
             const [companyId,setCompanyId]=useState(''),[mode,setMode]=useState('selected'),[selected,setSelected]=useState([]);
             const action=useDriverStaffAction(permitted && ready && site===ACTIVE_LOCATION);
+            const passwordInput=useRef(null),pendingPassword=useRef('');
+            useLayoutEffect(()=>{
+                const input=passwordInput.current;
+                return ()=>{if(input)input.value='';pendingPassword.current='';};
+            },[account?.uid,site,operation,role,rosterId,companyId,email,ready,permitted]);
             if(!permitted)return null;
             const revoking=operation==='revoke',contractor=role==='contractor';
             const driverList=revoking ? drivers.filter(p=>portalSegment(p?.id)) : uniquePortalRoster(drivers);
@@ -20358,36 +20364,243 @@ function LeadershipAccessPage(){
                 e.preventDefault();
                 if(!valid || verified!==reviewKey)return;
                 action.run(async current=>{
-                    const result=await call((contractor?'contractor':'driver')+(revoking?'Disable':'Provision'),payload,account.uid,current);
-                    if(revoking && result?.enabled!==false)throw new Error('Revocation was not confirmed. Check the account before retrying.');
-                    if(current()){setRosterId('');setCompanyId('');setSelected([]);setEmail('');setVerified('');}
-                    return revoking?'Portal access revoked for '+(subject?.name || (contractor?companyId:rosterId))+'.':
-                        'Pilot access saved for '+subject.name+'. Use password reset for the verified test email, then sign in on the website or Android app.';
+                    pendingPassword.current=revoking?'':passwordInput.current?.value || '';
+                    const setPassword=Boolean(pendingPassword.current);
+                    if(passwordInput.current)passwordInput.current.value='';
+                    try {
+                        if(setPassword){
+                            let accounts;
+                            try {accounts=await readLinkedPortalAccounts(site,account.uid,current);}
+                            catch {throw new Error('Could not check for a pending email change. Try again.');}
+                            if(!current())return;
+                            const field=contractor?'contractorId':'rosterId';
+                            if(accounts.some(row=>row.role===role && row[field]===target[field] && row.pendingEmail))
+                                throw new Error('This account has a pending email change. Select it under Linked accounts and choose Resume change.');
+                        }
+                        let result;
+                        try {result=await call((contractor?'contractor':'driver')+(revoking?'Disable':'Provision'),payload,account.uid,current);}
+                        catch {throw new Error(revoking?'Could not confirm revocation. Check linked accounts before retrying.':'Could not confirm the link. Check linked accounts before retrying.');}
+                        if(!current())return;
+                        if(revoking && result?.enabled!==false)throw new Error('Revocation was not confirmed. Check the account before retrying.');
+                        try {
+                            if(setPassword){
+                                if(!pendingPassword.current)throw new Error();
+                                const change=await call('changePortalPassword',{...target,role,email:address,newPassword:pendingPassword.current},account.uid,current);
+                                if(change?.updated!==true)throw new Error();
+                            }
+                        } catch {
+                            throw new Error('Account linked. The password change was not confirmed. Select this account under Linked accounts and choose Set new password.');
+                        } finally {
+                            if(current()){setRosterId('');setCompanyId('');setSelected([]);setEmail('');setVerified('');onAccessChanged?.();}
+                        }
+                        return revoking?'Portal access revoked for '+(subject?.name || 'the saved roster entry')+'.':
+                            (setPassword?'Portal access and password saved for ':'Portal access saved for ')+subject.name+'.';
+                    } finally {pendingPassword.current='';}
                 });
             };
             return <section className="mb-4 rounded-lg border border-slate-700 p-4" aria-label="Driver and contractor access">
                 <h3 className="text-sm font-bold">Driver and contractor access</h3>
-                <p className="mt-1 text-xs text-slate-400">Link one verified test email at {locationName}. The same login works on the website and in the Android app.</p>
+                <p className="mt-1 text-xs text-slate-400">Manage web and phone sign-in for drivers and contractors at {locationName}.</p>
                 <form onSubmit={submit}><fieldset disabled={!ready||action.busy} className="mt-3 space-y-3">
                     <label className="block text-xs">Access action<select aria-label="Access action" className={driverFieldClass} value={operation} onChange={e=>{setOperation(e.target.value);setRole('');setEmail('');setCompanyId('');setRosterId('');setSelected([]);setVerified('');action.reset();}}>
                         <option value="link">Link or update access</option><option value="revoke">Revoke access</option></select></label>
-                    <label className="block text-xs">Pilot role<select aria-label="Pilot role" required className={driverFieldClass} value={role} onChange={e=>{setRole(e.target.value);setEmail('');setSelected([]);setMode('selected');setCompanyId('');setRosterId('');setVerified('');action.reset();}}>
+                    <label className="block text-xs">Portal role<select aria-label="Portal role" required className={driverFieldClass} value={role} onChange={e=>{setRole(e.target.value);setEmail('');setSelected([]);setMode('selected');setCompanyId('');setRosterId('');setVerified('');action.reset();}}>
                         <option value="">Select role</option><option value="driver">Driver</option><option value="contractor">Master Contractor</option></select></label>
                     {role==='driver' && <label className="block text-xs">Roster driver<select aria-label="Roster driver" required={!revoking} className={driverFieldClass} value={rosterId} onChange={e=>{setRosterId(e.target.value);setVerified('');action.reset();}}><option value="">Select a driver</option>
-                        {driverList.map(d=><option key={d.id} value={String(d.id)}>{d.name} · {d.id}</option>)}</select></label>}
+                        {driverList.map(d=><option key={d.id} value={String(d.id)}>{d.name}</option>)}</select></label>}
                     {contractor && <><label className="block text-xs">Contractor company<select aria-label="Contractor company" required={!revoking} className={driverFieldClass} value={companyId} onChange={e=>{setCompanyId(e.target.value);setSelected([]);setMode('selected');setVerified('');action.reset();}}>
-                        <option value="">Select a company</option>{companies.map(c=><option key={c.id} value={String(c.id)}>{c.name} · {c.id}</option>)}</select></label>
+                        <option value="">Select a company</option>{companies.map(c=><option key={c.id} value={String(c.id)}>{c.name}</option>)}</select></label>
                         {company && !revoking && <><label className="block text-xs">Driver access<select aria-label="Driver access" className={driverFieldClass} value={mode} onChange={e=>{setMode(e.target.value);setVerified('');}}>
                             <option value="selected">Selected company drivers</option><option value="all">Full company roster</option></select></label>
-                            {mode==='selected' && eligible.map(person=><label key={person.id} className="block text-xs"><input type="checkbox" checked={selected.includes(String(person.id))} onChange={e=>{const id=String(person.id);setSelected(e.target.checked?[...selected,id]:selected.filter(v=>v!==id));setVerified('');}}/> {person.name} · {person.id}</label>)}
-                            <p className="text-xs" aria-label="Company and driver scope"><strong>{company.name}</strong> · {mode==='all'?'Full company roster, including future assignments':'Selected drivers'} · {scoped.length} driver(s){scoped.length>0 && ' · '+scoped.map(p=>p.name).join(', ')}{scopedHelpers.length>0 && ' · Helpers: '+scopedHelpers.map(p=>p.name).join(', ')}{workingOwner && ' · Working owner ('+(ownerRole==='helpers'?'helper':'driver')+'): '+workingOwner.name+' · '+workingOwner.id}</p>
+                            {mode==='selected' && eligible.map(person=><label key={person.id} className="block text-xs"><input type="checkbox" value={String(person.id)} checked={selected.includes(String(person.id))} onChange={e=>{const id=String(person.id);setSelected(e.target.checked?[...selected,id]:selected.filter(v=>v!==id));setVerified('');}}/> {person.name}</label>)}
+                            <p className="text-xs" aria-label="Company and driver scope"><strong>{company.name}</strong> · {mode==='all'?'Full company roster, including future assignments':'Selected drivers'} · {scoped.length} driver(s){scoped.length>0 && ' · '+scoped.map(p=>p.name).join(', ')}{scopedHelpers.length>0 && ' · Helpers: '+scopedHelpers.map(p=>p.name).join(', ')}{workingOwner && ' · Working owner ('+(ownerRole==='helpers'?'helper':'driver')+'): '+workingOwner.name}</p>
                         </>}</>}
-                    {revoking && role ? <label className="block text-xs">{contractor?'Company ID':'Roster ID'} to revoke<input required className={driverFieldClass} value={contractor?companyId:rosterId} onChange={e=>{(contractor?setCompanyId:setRosterId)(e.target.value.trim());setVerified('');action.reset();}}/>
-                        <span>For a removed roster entry, enter its saved ID.</span></label> : !revoking && <label className="block text-xs">Pilot email<input required type="email" maxLength={254} autoComplete="off" className={driverFieldClass} value={email} onChange={e=>{setEmail(e.target.value);setVerified('');action.reset();}}/></label>}
+                    {revoking && role ? <details key={role} className="text-xs"><summary className="cursor-pointer">Revoke a removed roster entry</summary>
+                        <label className="mt-2 block">{contractor?'Saved company ID':'Saved roster ID'}<input className={driverFieldClass} value={subject?'':contractor?companyId:rosterId} onChange={e=>{(contractor?setCompanyId:setRosterId)(e.target.value.trim());setVerified('');action.reset();}}/></label></details> : !revoking && <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <label className="block text-xs">Sign-in email<input required type="email" maxLength={254} autoComplete="off" className={driverFieldClass} value={email} onChange={e=>{setEmail(e.target.value);setVerified('');action.reset();}}/></label>
+                        {role && <label className="block text-xs">New password (optional)<input ref={passwordInput} type="password" autoComplete="new-password" className={driverFieldClass}/></label>}
+                    </div>}
                     <label className="block text-xs"><input type="checkbox" disabled={!valid} checked={verified===reviewKey} onChange={e=>setVerified(e.target.checked?reviewKey:'')}/> {revoking?'Revoke '+(contractor?'Master Contractor':'driver')+' access for '+(subject?.name || (contractor?companyId:rosterId) || 'the selected account')+' at '+locationName+'.':'I verified the email, role and roster access.'}</label>
-                    <button type="submit" disabled={!valid||verified!==reviewKey} className={driverActionClass}>{action.busy?'Saving…':revoking?'Revoke portal access':'Link pilot account'}</button>
+                    <button type="submit" disabled={!valid||verified!==reviewKey} className={driverActionClass}>{action.busy?'Saving…':revoking?'Revoke portal access':'Link account'}</button>
                 </fieldset></form><DriverStaffStatus action={action}/>
             </section>;
+        };
+        const portalAccountKey = (role,id,email) => JSON.stringify([role,id,email.toLowerCase()]);
+        const portalAccountTarget = entry => entry.role==='driver'?{rosterId:entry.rosterId}:{contractorId:entry.contractorId};
+        const readLinkedPortalAccounts = async (site,uid,current) => {
+            const result=await driverStaffCall('listPortalAccess',{site},uid,current);
+            if (!Array.isArray(result?.accounts) || (result.site!==undefined && result.site!==site)) throw new Error('Invalid account list.');
+            return result.accounts.map(row=>{
+                const idField=row?.role==='driver'?'rosterId':row?.role==='contractor'?'contractorId':null;
+                if (!idField || !portalSegment(row[idField]) || typeof row.name!=='string' || !row.name.trim() || typeof row.email!=='string')
+                    throw new Error('Invalid linked account.');
+                const email=validatePasswordResetEmail(row.email), id=String(row[idField]);
+                let pendingEmail='';
+                if(Object.hasOwn(row,'pendingEmail')){
+                    if(typeof row.pendingEmail!=='string')throw new Error('Invalid pending email.');
+                    pendingEmail=validatePasswordResetEmail(row.pendingEmail);
+                    if(pendingEmail.toLowerCase()===email.toLowerCase())throw new Error('Invalid pending email.');
+                }
+                return {role:row.role,name:row.name.trim(),email,pendingEmail,[idField]:id,key:portalAccountKey(row.role,id,email)};
+            }).sort((a,b)=>a.name.localeCompare(b.name) || a.email.localeCompare(b.email));
+        };
+        const PortalEmailEditor = ({entry,site,uid,authorized,onCancel,onListChanged,recheckDirectory}) => {
+            const [draft,setDraft]=useState(entry.pendingEmail),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+            const mounted=useRef(false),saving=useRef(false);
+            useLayoutEffect(()=>{mounted.current=true;return ()=>{mounted.current=false;};},[]);
+            const current=()=>mounted.current && authorized();
+            const newEmail=entry.pendingEmail || draft.trim().toLowerCase(),same=newEmail.toLowerCase()===entry.email.toLowerCase();
+            const save=async event=>{
+                event.preventDefault();
+                if(!current() || saving.current || !newEmail || same)return;
+                try {validatePasswordResetEmail(newEmail);} catch {setError('Enter a valid new sign-in email.');return;}
+                saving.current=true;setBusy(true);setError('');
+                let submitted=false,confirmed=false;
+                const changedKey=portalAccountKey(entry.role,entry.rosterId ?? entry.contractorId,newEmail);
+                try {
+                    const before=await readLinkedPortalAccounts(site,uid,current);
+                    if(!current())return;
+                    const listed=before.find(row=>row.key===entry.key);
+                    if(!listed || listed.pendingEmail!==entry.pendingEmail){onListChanged('This account link changed. Select a current account.',entry.key);return;}
+                    submitted=true;
+                    const reply=await driverStaffCall('changePortalEmail',{site,role:entry.role,...portalAccountTarget(entry),email:entry.email,newEmail},uid,current);
+                    if(!current())return;
+                    if(reply?.updated!==true || reply.email!==newEmail.toLowerCase())throw new Error('Unconfirmed change.');
+                    confirmed=true;
+                    const after=await readLinkedPortalAccounts(site,uid,current);
+                    if(!current())return;
+                    if(!after.some(row=>row.key===changedKey && !row.pendingEmail)){
+                        onListChanged('The email change was confirmed, but the account link changed again. Check the current linked account before sending a reset.',changedKey);return;
+                    }
+                    await sendDashboardResetLink(reply.email);
+                    if(current())onListChanged('Sign-in email changed to '+newEmail+'. Password reset email requested.',changedKey);
+                } catch(failure) {
+                    if(!current())return;
+                    if(confirmed)onListChanged('Sign-in email changed to '+newEmail+'. The password reset email was not confirmed. Use Send password reset to retry.',changedKey);
+                    else if(!submitted)setError('Could not verify the current account link. Try again.');
+                    else if(!entry.pendingEmail && ['functions/already-exists','auth/email-already-in-use'].includes(failure?.code))setError('That email is already in use. Enter a different sign-in email.');
+                    else onListChanged('Could not confirm the email change. Check the current sign-in email under Linked accounts before retrying.',entry.key);
+                } finally {
+                    saving.current=false;
+                    if(current())setBusy(false);
+                    else if(submitted)recheckDirectory();
+                }
+            };
+            return <form onSubmit={save} className="space-y-2">
+                <p className="break-words text-sm">Current sign-in email <strong>{entry.email}</strong></p>
+                <label className="block text-sm">New sign-in email<input type="email" value={draft} onChange={e=>{setDraft(e.target.value);setError('');}}
+                    autoComplete="off" autoCapitalize="none" spellCheck={false} autoFocus required maxLength={254} disabled={busy} readOnly={Boolean(entry.pendingEmail)} className={driverFieldClass}/></label>
+                <p className="text-sm text-slate-300">The old email will stop working for sign-in. The account keeps its name, assignments, and records. The new mailbox will receive a reset email to set a password.</p>
+                {same && <p className="text-sm text-slate-300">Enter a different sign-in email.</p>}
+                <div className="flex flex-wrap gap-2"><button type="submit" disabled={busy || !newEmail || same} className={driverActionClass}>Save email and send reset</button>
+                    <button type="button" disabled={busy} onClick={onCancel} className="rounded border border-slate-600 px-3 py-2 text-sm">Cancel</button></div>
+                <DriverStaffStatus action={{error}}/>
+            </form>;
+        };
+        const PortalAccountActions = ({entry,site,uid,authorized,onListChanged,recheckDirectory,clearMessage}) => {
+            const [editing,setEditing]=useState(''),[busy,setBusy]=useState(false);
+            const [notice,setNotice]=useState(''),[error,setError]=useState('');
+            const input=useRef(null),live=useRef(false),inFlight=useRef(false);
+            useLayoutEffect(()=>{live.current=true;return ()=>{live.current=false;if(input.current)input.current.value='';};},[]);
+            const current=()=>live.current && authorized();
+            const submit=async change=>{
+                if (!current() || entry.pendingEmail || inFlight.current || (change && !input.current?.value)) return;
+                inFlight.current=true;setBusy(true);setNotice('');setError('');clearMessage();
+                try {
+                    const rows=await readLinkedPortalAccounts(site,uid,current);
+                    if (!current()) return;
+                    const listed=rows.find(row=>row.key===entry.key);
+                    if (!listed || listed.pendingEmail) {onListChanged('This account link changed. Select a current account.',entry.key);return;}
+                    if (change) {
+                        const payload={site,role:entry.role,...portalAccountTarget(entry),email:entry.email,newPassword:input.current.value};
+                        input.current.value='';
+                        const reply=await driverStaffCall('changePortalPassword',payload,uid,current);
+                        if (reply?.updated!==true) throw new Error('Unconfirmed password change.');
+                    } else await sendDashboardResetLink(entry.email);
+                    if (current()) {setEditing('');setNotice(change?'Password updated for '+entry.email+'.':'Password reset email requested for '+entry.email+'.');}
+                } catch {
+                    // Service errors can contain request details. Keep all password feedback local and fixed.
+                    if (current()) setError(change?'Could not update the password. Recheck account access and the new password, then try again.':'Could not request a password reset. Check the account and try again.');
+                } finally {
+                    if (input.current) input.current.value='';
+                    inFlight.current=false;if (current()) setBusy(false);
+                }
+            };
+            return <div className="mt-3 space-y-2">
+                <p className="break-words text-sm text-slate-200">Selected account: <strong>{entry.name}</strong> · {entry.email}</p>
+                {entry.pendingEmail && <p className="break-words text-sm text-slate-300">Email change pending to <strong>{entry.pendingEmail}</strong>. Resume the change to enable password actions.</p>}
+                {editing==='email' ? <PortalEmailEditor entry={entry} site={site} uid={uid} authorized={authorized} onCancel={()=>setEditing('')} onListChanged={onListChanged} recheckDirectory={recheckDirectory}/>
+                : editing==='password' ? <form onSubmit={event=>{event.preventDefault();submit(true);}} className="space-y-2">
+                    <label className="block text-sm">New password<input ref={input} type="password" autoComplete="new-password" autoFocus required disabled={busy} className={driverFieldClass}/></label>
+                    <div className="flex flex-wrap gap-2"><button type="submit" disabled={busy} className={driverActionClass}>Save new password</button>
+                        <button type="button" disabled={busy} className="rounded border border-slate-600 px-3 py-2 text-sm" onClick={()=>{input.current.value='';setEditing('');setError('');}}>Cancel</button></div>
+                </form> : <div className="flex flex-wrap gap-2">
+                    {!entry.pendingEmail && <button type="button" disabled={busy} className={driverActionClass} onClick={()=>submit(false)}>Send password reset</button>}
+                    {(entry.pendingEmail?[['email','Resume change']]:[['password','Set new password'],['email','Change sign-in email']]).map(([mode,label])=><button key={mode} type="button" disabled={busy} className="rounded border border-slate-600 px-3 py-2 text-sm" onClick={()=>{clearMessage();setNotice('');setError('');setEditing(mode);}}>{label}</button>)}
+                </div>}
+                <DriverStaffStatus action={{notice,error}}/>
+            </div>;
+        };
+        const LinkedPortalAccounts = ({site,uid,locationName,authorized,refresh,initialSelection,clearMessage,reload,recheckDirectory}) => {
+            const [rows,setRows]=useState(null),[failed,setFailed]=useState(false),[selected,setSelected]=useState(initialSelection);
+            useLayoutEffect(()=>{
+                let live=true;
+                const current=()=>live && authorized();
+                readLinkedPortalAccounts(site,uid,current).then(accounts=>{if(current()){setRows(accounts);setFailed(false);}})
+                    .catch(()=>{if(current()){setRows(null);setFailed(true);}});
+                return ()=>{live=false;};
+            },[site,uid,reload]);
+            const entry=rows?.find(row=>row.key===selected);
+            return <section aria-label="Linked accounts" className="mb-4 min-w-0 rounded-lg border border-slate-700 bg-slate-900 p-4 text-slate-100">
+                <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold">Linked accounts · {locationName}</h3>
+                    {(rows || failed) && <button type="button" className="rounded border border-slate-600 px-3 py-2 text-sm" onClick={()=>refresh('',selected)}>{failed?'Retry':'Refresh accounts'}</button>}</div>
+                {failed ? <p role="alert" className="mt-2 text-sm text-rose-300">Could not load this warehouse’s linked accounts.</p>
+                    : !rows ? <p role="status" className="mt-2 text-sm">Loading linked accounts…</p>
+                    : !rows.length ? <p className="mt-2 text-sm">No linked accounts at this warehouse.</p>
+                    : <fieldset className="mt-2 max-h-72 min-w-0 space-y-1 overflow-y-auto">
+                        <legend className="mb-1 text-sm text-slate-300">Select a linked account</legend>
+                        {rows.map(row=><label key={row.key} className="flex min-w-0 cursor-pointer items-start gap-2 rounded border border-slate-700 p-2 text-sm">
+                            <input className="mt-1" type="radio" name="linked-portal-account" checked={selected===row.key} onChange={()=>{clearMessage();setSelected(row.key);}}/>
+                            <span className="min-w-0 break-words"><strong>{row.name}</strong> · {row.role==='driver'?'Driver':'Contractor'}<span className="block break-all text-slate-300">{row.email}</span>{row.pendingEmail && <span className="text-xs text-slate-300">Email change pending</span>}</span>
+                        </label>)}
+                    </fieldset>}
+                {entry && <PortalAccountActions key={JSON.stringify([entry.key,entry.pendingEmail])} entry={entry} site={site} uid={uid} authorized={authorized} onListChanged={refresh} recheckDirectory={recheckDirectory} clearMessage={clearMessage}/>}
+            </section>;
+        };
+        const DriverHubSections = ({account,site,context,profile,ready,locationName,lists,children}) => {
+            const [access,setAccess]=useState(false),[directory,setDirectory]=useState({revision:0,selected:''}),[message,setMessage]=useState('');
+            const [reload,setReload]=useState(0);
+            const accessCard=useRef(null),backButton=useRef(null),wasOpen=useRef(false);
+            const authorized=()=>site===ACTIVE_LOCATION && profile?.enabled===true && profile.uid===account?.uid
+                && context?.registryAvailable && canAdministerWarehouse(context,account,site);
+            const allowed=authorized();
+            useLayoutEffect(()=>()=>{wasOpen.current=false;},[]);
+            useLayoutEffect(()=>{if(!allowed){setAccess(false);setMessage('');}},[allowed]);
+            useLayoutEffect(()=>{
+                if(allowed && access)backButton.current?.focus();
+                else if(wasOpen.current)accessCard.current?.focus();
+                wasOpen.current=allowed && access;
+            },[allowed,access]);
+            const refresh=(notice='',selected='')=>{setMessage(notice);setDirectory(previous=>({revision:previous.revision+1,selected}));};
+            const recheckDirectory=()=>{if(wasOpen.current && authorized())setReload(value=>value+1);};
+            if(allowed && access)return <section aria-labelledby="driver-access-heading">
+                <button ref={backButton} type="button" onClick={()=>{setAccess(false);setMessage('');}} className="mb-3 rounded-lg border border-slate-600 px-3 py-2 text-sm font-bold text-slate-200">Back to Driver Hub</button>
+                <h3 id="driver-access-heading" className="mb-3 text-lg font-bold text-white">Driver’s Access</h3>
+                {message && <p role="status" className="mb-2 text-sm">{message}</p>}
+                <LinkedPortalAccounts key={directory.revision} site={site} uid={account.uid} locationName={locationName} authorized={authorized} refresh={refresh}
+                    initialSelection={directory.selected} clearMessage={()=>setMessage('')} reload={reload} recheckDirectory={recheckDirectory}/>
+                <DriverPilotProvision account={account} site={site} locationName={locationName} drivers={lists.drivers || []} helpers={lists.helpers || []}
+                    contractors={lists.contractors || []} ready={ready} onAccessChanged={refresh}/>
+            </section>;
+            return <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {children}
+                {allowed && <button ref={accessCard} type="button" aria-label="Driver’s Access" aria-describedby="driver-access-card-description" onClick={()=>{if(authorized()){refresh();setAccess(true);}}} className="flex flex-col items-start gap-3 bg-slate-800 hover:bg-slate-700/50 p-5 rounded-xl border border-slate-700 hover:border-slate-500 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400">
+                    <ShieldCheck aria-hidden="true" className="w-7 h-7 text-slate-100" />
+                    <span className="text-sm font-bold text-white">Driver’s Access</span>
+                    <span id="driver-access-card-description" className="text-xs text-slate-400 leading-relaxed">Manage sign-in and passwords for drivers and contractors.</span>
+                    <span className="text-xs font-bold text-indigo-300 mt-auto pt-2">Open driver’s access →</span>
+                </button>}
+            </div>;
         };
         const driverEventRouteView = (uid, saved) =>
             (saved?.sectionActions?.routes?.view ?? (saved ? saved.permissions?.routes : defaultAccessProfile(uid).permissions.routes)) === true;
@@ -27026,7 +27239,8 @@ function LeadershipAccessPage(){
                                         <p className="text-xs text-slate-400 mt-1">Parking, preload assignments, and contractor information.</p>
                                     </div>
                                 </div>
-                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                <DriverHubSections key={JSON.stringify([user.uid,ACTIVE_LOCATION])} account={user} site={ACTIVE_LOCATION} context={locationContext} profile={accessProfile}
+                                    ready={settingsReady && metricsRosterAccount===user.uid} locationName={locationName} lists={masterLists}>
                                     <button type="button" onClick={openParkingAssignments} className="flex flex-col items-start gap-3 bg-slate-800 hover:bg-slate-700/50 p-5 rounded-xl border border-slate-700 hover:border-slate-500 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400">
                                         <Truck className="w-7 h-7 text-slate-100" />
                                         <span className="text-sm font-bold text-white">Parking Assignments</span>
@@ -27047,7 +27261,7 @@ function LeadershipAccessPage(){
                                             <span className="text-xs font-bold text-indigo-300 mt-auto pt-2">{canManageRecords ? 'Open master lists' : 'Open contractor plan'} →</span>
                                         </button>
                                     )}
-                                </div>
+                                </DriverHubSections>
                             </div>
                         ) : activeTab === 'metrics' ? (
                             
@@ -28306,7 +28520,6 @@ function LeadershipAccessPage(){
                                             <button type="button" disabled={settingsBusy} onClick={activateDashboardLocations} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">Activate locations</button>
                                         </section>
                                     )}
-                                    {settingsTab==='users' && (isAdminUser || isLocationAdmin) && <DriverPilotProvision key={user.uid+'|'+ACTIVE_LOCATION} account={user} site={ACTIVE_LOCATION} locationName={locationName} drivers={masterLists.drivers || []} helpers={masterLists.helpers || []} contractors={masterLists.contractors || []} ready={settingsReady && metricsRosterAccount===user.uid}/>}
                                     {isLocationAdmin && !isAdminUser && settingsTab === 'users' && <LocationMemberSettings context={locationContext} account={user} />}
                                     {canManageUserAccounts && settingsTab === 'users' && (
                                         <div className="space-y-4">
