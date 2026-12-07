@@ -553,7 +553,7 @@ onAuthStateChanged(auth,account=>{
  const settingsGeneration=accessSession;
  const portalRole=account?.uid.startsWith('drv_')?(account.uid.startsWith('drv_ctr_')?'contractor':'driver'):null;
  if (portalRole) {
-  $('signout').hidden=false;status('Open the Final Mile Operations Android app and use your '+portalRole+' sign-in.');return;
+  document.documentElement.style.visibility='hidden';location.replace(new URL('index.html',location.href).href);return;
  }
  user=account;
  $('login').hidden=Boolean(account);$('signout').hidden=!account;$('refresh').hidden=!account;$('settings').hidden=!owner(account);$('name').textContent=account?.displayName||account?.email||'Secure access';$('role').textContent=owner(account)?'Owner':'Read only';
