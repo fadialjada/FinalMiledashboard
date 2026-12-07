@@ -8534,22 +8534,24 @@ html[data-dashboard-theme="grey"] body.balanced-picture-theme :focus-visible:not
 
 </style>
 <style id="driver-event-popup-style">
+.driver-event-layer:not([hidden]) { display: contents; }
 .driver-event-popup {
     position: fixed; z-index: 135; right: max(1rem,env(safe-area-inset-right)); bottom: max(1rem,env(safe-area-inset-bottom));
     box-sizing: border-box; width: min(22rem,calc(100vw - 2rem)); max-height: 85dvh; overflow: auto; overflow-wrap: anywhere;
-    padding: 1rem; border: 1px solid var(--fmo-theme-line,#475569); border-radius: 1rem;
-    border-top: 3px solid var(--fmo-theme-info,#93c5fd); background: var(--fmo-theme-card,#1e293b);
-    color: var(--fmo-theme-ink,#f1f5f9); box-shadow: 0 12px 38px rgba(0,0,0,.3);
+    padding: 1rem; border: 0; border-radius: 18px; clip-path: inset(0 round 18px);
+    background: var(--fmo-theme-card,#1f2937); color: var(--fmo-theme-ink,#f7f9fc); box-shadow: none;
 }
-.driver-event-popup[data-kind="arrival"] { border-top-color: var(--fmo-theme-warn,#fbbf24); }
-.driver-event-popup h2 { font-size: 1rem; font-weight: 750; }
+.driver-event-layer,.driver-event-layer .driver-event-popup,.driver-event-popup * { box-shadow: none !important; text-shadow: none !important; filter: none !important; backdrop-filter: none !important; }
+.driver-event-popup h2 { margin: 0; font-size: 1rem; font-weight: 750; line-height: 1.35; }
+.driver-event-popup p { margin: .25rem 0; }
 .driver-event-popup .driver-event-details { margin: .65rem 0 .9rem; line-height: 1.5; font-size: .875rem; }
 .driver-event-popup .driver-event-time { margin-top: .35rem; font-size: .78rem; color: var(--fmo-theme-muted,#cbd5e1); }
 .driver-event-popup .driver-event-error { color: var(--fmo-theme-bad,#fda4af); margin-bottom: .65rem; }
-.driver-event-popup button { min-height: 44px; padding: .45rem .9rem; border-radius: .6rem; font-size: .875rem; font-weight: 650; border: 1px solid var(--fmo-theme-line,#64748b); }
-.driver-event-popup .driver-event-action { background: var(--fmo-theme-accent,#4338ca); color: var(--fmo-theme-onAccent,white); }
+.driver-event-buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
+.driver-event-popup button { min-height: 44px; padding: .45rem .9rem; border-radius: .7rem; font-size: .875rem; font-weight: 650; border: 1px solid var(--fmo-theme-line,#465269); background: transparent; color: inherit; box-shadow: none; }
+.driver-event-popup .driver-event-action { background: var(--fmo-theme-raised,#2c3a4f); color: var(--fmo-theme-ink,#f7f9fc); }
 .driver-event-popup button:disabled { opacity: .65; }
-.driver-event-popup :focus-visible,.driver-event-popup:focus-visible { outline: 2px solid var(--fmo-theme-info,#93c5fd); outline-offset: 2px; }
+.driver-event-popup :focus-visible,.driver-event-popup:focus-visible { outline: 2px solid var(--fmo-theme-muted,#a4afc1); outline-offset: -3px; }
 </style>
 <style id="dashboard-notification-badge-red">
 @media screen {
@@ -9111,13 +9113,24 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
             { key: 'stops', label: 'Stps', type: 'text', width: 'w-12', noWrap: true },
             { key: 'pcs', label: 'Pcs', type: 'text', width: 'w-12', noWrap: true },
             { key: 'cube', label: 'Cube', type: 'text', width: 'w-12', noWrap: true },
-            { key: 'hos', label: 'HOS', type: 'text', width: 'w-16', noWrap: true },
             { key: 'mileage', label: 'Mi.', type: 'text', width: 'w-16', noWrap: true },
             { key: 'uniform', label: 'Uni.', type: 'custom_uniform', width: 'w-20', noWrap: true },
             { key: 'timeOffDock', label: 'ETA', type: 'time', width: 'w-20', noWrap: true },
             { key: 'returned', label: 'Ret', type: 'text', width: 'w-16', noWrap: true },
-            { key: 'checkedIn', label: 'CIN', type: 'checkbox', width: 'w-16', noWrap: true }
+            { key: 'checkedIn', label: 'CIN', type: 'checkbox', width: 'w-16', noWrap: true },
+            { key: 'hos', label: 'HOS', type: 'text', width: 'w-16', noWrap: true }
         ];
+
+        const driverReturnLabel = (count,hasTrash) => {
+            if(!Number.isSafeInteger(count) || count<0)return '';
+            return count===0 && hasTrash===true ? 'Trash only' : String(count);
+        };
+        const routeReturnLabel = row => {
+            const recorded=String(row.returned ?? '').trim();
+            if(recorded && recorded!=='0')return recorded;
+            if(!row.driverEtaRosterId || (row.driverRosterId!=null && String(row.driverRosterId)!==String(row.driverEtaRosterId)))return recorded;
+            return driverReturnLabel(row.driverReturnsCount,row.driverHasTrash) || recorded;
+        };
 
         const formatTime = (timeStr) => {
             if (!timeStr || timeStr === 'N/A') return 'N/A';
@@ -10147,6 +10160,45 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
             const text=value=>String(value??'').replace(/\u00a0/g,' ').trim();
             const norm=value=>text(value).toLowerCase().replace(/[^a-z0-9]/g,'');
             const unit=value=>text(value).toUpperCase().replace(/\s+/g,'');
+            // Identity is scoped to this daily table. Keep the original SU spelling in the row.
+            const unitKey=value=>unit(value).replace(/^([A-Z]+)0*(\d+)[-\u2010-\u2015\u2212]0*(\d+)$/,'$1$2-$3');
+            const trip=row=>{
+                const name=text(row.route);
+                if(!name || /\?|^(?:[-—]+|n\/?a|unknown|tbd|unassigned|pending|route)$/i.test(name) || unitKey(name)===unitKey(row.serviceUnit))return '';
+                if(/\bsame[\s-]*day\b/i.test(name))return 'same-day';
+                // An abbreviation or uncertain OCR label cannot establish a second trip.
+                if(/\b(?:same|s[\s-]*d|p\.?m\.?)\b/i.test(name) || !/[a-z]/i.test(name))return '';
+                return 'regular';
+            };
+            const groupByUnit=rows=>{
+                const groups=new Map();
+                for(const row of rows){
+                    const key=unitKey(row.serviceUnit);
+                    if(!groups.has(key))groups.set(key,[]);
+                    groups.get(key).push(row);
+                }
+                return groups;
+            };
+            const distinctPair=(first,second)=>Boolean(trip(first) && trip(second) && trip(first)!==trip(second));
+            const checkReportUnits=(rows,label)=>{
+                for(const group of groupByUnit(rows).values()){
+                    if(group.length>1 && !(group.length===2 && distinctPair(group[0],group[1])))
+                        throw new Error(label+' lists '+group[0].serviceUnit+' more than once. Identify the regular and Same Day routes before importing.');
+                }
+            };
+            const newRows=(existing,rows)=>{
+                const groups=groupByUnit(existing);
+                // Pasted legacy rows can lack an SU. Only suppress an exact repeat of their identifying inputs.
+                const legacyKey=row=>JSON.stringify(['door','route','driver','helper','contractor','stops','pcs','cube','hos','mileage'].map(k=>text(row[k]).toLowerCase()));
+                const unnumbered=new Set((groups.get('')||[]).map(legacyKey));
+                return rows.filter(row=>{
+                    const key=unitKey(row.serviceUnit);
+                    if(!key){const legacy=legacyKey(row);if(unnumbered.has(legacy))return false;unnumbered.add(legacy);return true;}
+                    const prior=groups.get(key)||[];
+                    if(prior.length && !(prior.length===1 && distinctPair(prior[0],row)))return false;
+                    groups.set(key,[...prior,row]);return true;
+                });
+            };
             const aliases={serviceUnit:['routenumber','serviceunit','serviceunitnumber','su','sunumber'],driver:['driver','drivername','assigneddriver'],route:['city','routename','route','tag'],door:['door','dockdoor'],date:['date','routedate'],stops:['stops','stps'],pcs:['pieces','pcs'],cube:['volumeft','volumeft3','cube','cubes','volume'],minutes:['totaltimemin','totaltimeminutes'],hos:['hos','hoursofservice'],mileage:['totaldistancemi','miles','mileage','mi']};
             const columns=row=>Object.fromEntries(Object.entries(aliases).map(([key,names])=>[key,row.map(norm).findIndex(v=>names.includes(v))]));
             const blank=value=>!text(value)||text(value)==='-';
@@ -10154,13 +10206,12 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
             const parse=table=>{
                 const rows=FeedbackWorkbookImport.expand(table),start=rows.findIndex(r=>{const c=columns(r);return c.serviceUnit>=0&&c.stops>=0&&c.pcs>=0&&c.cube>=0&&c.mileage>=0&&(c.minutes>=0||c.hos>=0);});
                 if(start<0)return null;
-                const map=columns(rows[start]),routes=[],seen=new Set();
+                const map=columns(rows[start]),routes=[];
                 for(let i=start+1;i<rows.length;i++){
                     const raw=rows[i],serviceUnit=unit(raw[map.serviceUnit]);if(!serviceUnit||/^(?:grand\s*)?total$/i.test(serviceUnit))continue;
                     if(columns(raw).serviceUnit>=0)continue;
                     if(!/^[A-Z][A-Z0-9-]{1,35}$/.test(serviceUnit))throw new Error('Row '+(i+1)+' has an unreadable service unit.');
-                    if(seen.has(serviceUnit))throw new Error('The report lists '+serviceUnit+' more than once. Review the source before importing.');seen.add(serviceUnit);
-                    for(const field of ['serviceUnit','driver','date','stops','pcs','cube','minutes','hos','mileage']){const detail=table.cellDetails?.[i]?.[map[field]];if(detail?.error||detail?.uncachedFormula)throw new Error('Row '+(i+1)+' contains an Excel error or an uncalculated formula.');}
+                    for(const field of ['serviceUnit','route','driver','date','stops','pcs','cube','minutes','hos','mileage']){const detail=table.cellDetails?.[i]?.[map[field]];if(detail?.error||detail?.uncachedFormula)throw new Error('Row '+(i+1)+' contains an Excel error or an uncalculated formula.');}
                     const date=map.date>=0?FeedbackWorkbookImport.dateKey(raw[map.date],table.date1904):'';
                     if(map.date>=0&&!date)throw new Error('Row '+(i+1)+' has an unreadable route date.');
                     const minutes=map.minutes>=0?number(raw[map.minutes],'total time in minutes',true):null;
@@ -10170,6 +10221,7 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
                     routes.push({serviceUnit,date,door:'',route,...(!blank(raw[map.driver])?{driver:text(raw[map.driver])}:{}),stops:String(number(raw[map.stops],'stops',true)),pcs:String(number(raw[map.pcs],'pieces',true)),cube:roundRouteCube(String(number(raw[map.cube],'Cube'))),hos,mileage:String(number(raw[map.mileage],'miles'))});
                 }
                 if(!routes.length)throw new Error('No route detail rows were found.');
+                checkReportUnits(routes,'The report');
                 return {name:table.name,rows:routes};
             };
             const tables=async file=>{
@@ -10184,17 +10236,17 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
                 return reports[0];
             };
             const parseAssignments=table=>{
-                const rows=FeedbackWorkbookImport.expand(table),result=[],seen=new Set();let map=null;
+                const rows=FeedbackWorkbookImport.expand(table),result=[];let map=null;
                 for(const [index,raw] of rows.entries()){const c=columns(raw);if(c.serviceUnit>=0&&(c.driver>=0||(c.route>=0&&c.door>=0))){map=c;continue;}if(!map)continue;
                     const serviceUnit=unit(raw[map.serviceUnit]);if(!serviceUnit||!/^([A-Z]+)\d+-\d+$/.test(serviceUnit))continue;
                     const driverCell=table.cellDetails?.[index]?.[map.driver];
                     if(driverCell?.error||driverCell?.uncachedFormula)throw new Error('Check the driver cell for '+serviceUnit+' before importing.');
                     const route=blank(raw[map.route])?'':text(raw[map.route]),door=blank(raw[map.door])?'':text(raw[map.door]);
                     const driver=blank(raw[map.driver])?'':text(raw[map.driver]);
-                    if(!route&&!door&&!driver)continue;if(seen.has(serviceUnit))throw new Error('The routing sheet lists '+serviceUnit+' more than once.');seen.add(serviceUnit);
+                    if(!route&&!door&&!driver)continue;
                     result.push({serviceUnit,route,door,...(driver?{driver}:{})});
                 }
-                return result;
+                checkReportUnits(result,'The routing sheet');return result;
             };
             const readAssignments=async file=>{const results=(await tables(file)).filter(t=>!t.hidden).map(parseAssignments).filter(r=>r.length);if(results.length!==1)throw new Error('Choose one routing worksheet with SU, City or Route, and Door headers.');return {rows:results[0],image:false};};
             const combine=(report,assignments,date)=>{
@@ -10202,8 +10254,18 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
                 if(!report?.rows?.length)throw new Error('Choose the route report first.');
                 const dates=[...new Set(report.rows.map(r=>r.date).filter(Boolean))];
                 if(dates.some(d=>d!==date))throw new Error('This report is for '+dates.join(', ')+'. Select that dashboard date before importing.');
-                const byUnit=new Map((assignments?.rows||[]).map(r=>[unit(r.serviceUnit),r])),rows=report.rows.map(r=>{
-                    const a=byUnit.get(unit(r.serviceUnit)),doorCheck=a?.doorCheck||(assignments?.image?{status:'review',reason:'No matching screenshot row.',crop:''}:null);
+                const byUnit=groupByUnit(assignments?.rows||[]),groups=groupByUnit(report.rows);
+                const rows=report.rows.map(r=>{
+                    const key=unitKey(r.serviceUnit),candidates=byUnit.get(key)||[];
+                    let a=candidates[0];
+                    if(a && (groups.get(key).length>1 || candidates.length>1)){
+                        if(assignments.image)a=null; // Screenshot matches prove the SU only.
+                        else {
+                            if(!trip(r) || candidates.some(item=>!trip(item)))throw new Error('Identify the regular or Same Day route on both sheets for '+r.serviceUnit+'.');
+                            a=candidates.find(item=>trip(item)===trip(r));
+                        }
+                    }
+                    const doorCheck=a?.doorCheck||(assignments?.image?{status:'review',reason:'No unique screenshot row for this trip.',crop:''}:null);
                     if(a?.driver && r.driver && portalName(a.driver)!==portalName(r.driver))throw new Error('The two worksheets list different drivers for '+r.serviceUnit+'. Confirm the assignment before importing.');
                     return {...r,door:a?a.door:r.door,route:a?.route||r.route,...(a?.driver?{driver:a.driver}:{}),...(doorCheck?{doorCheck}:{})};
                 });
@@ -10211,11 +10273,11 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
                 return {rows,warnings:[...(!dates.length?['The report has no date. Check the selected dashboard date.']:[]),...(unreadable.length?['Unreadable screenshot doors will stay blank: '+unreadable.join(', ')+'. Other routes will import normally.']:[]),...(rows.some(r=>!r.door)?[rows.filter(r=>!r.door).length+' route(s) have no door number in this preview.']:[]),...(rows.some(r=>!r.route)?[rows.filter(r=>!r.route).length+' route(s) have no route name. Add a routing screenshot or fill them in the preview.']:[])]};
             };
             const apply=(existing,report,date)=>{
-                const prepared=combine(report,null,date),existingUnits=new Set((existing||[]).map(r=>unit(r.serviceUnit)).filter(Boolean)),seen=new Set(existingUnits),added=[];let skipped=0;
-                for(const r of prepared.rows){if(seen.has(unit(r.serviceUnit))){skipped++;continue;}if(parseRouteHOSMinutes(r.hos)===null)throw new Error('Check HOS for '+r.serviceUnit+'. Use hours:minutes.');seen.add(unit(r.serviceUnit));added.push({id:crypto.randomUUID(),cnt:'',door:r.doorCheck?.status==='review'?'':text(r.door),serviceUnit:unit(r.serviceUnit),route:text(r.route),contractor:'',driver:text(r.driver),helper:'',stops:String(number(r.stops,'stops',true)),pcs:String(number(r.pcs,'pieces',true)),cube:roundRouteCube(String(number(r.cube,'Cube'))),hos:formatRouteHOS(r.hos),mileage:String(number(r.mileage,'miles')),uniform:false,uniformNote:'',timeOffDock:'',returned:'',checkedIn:false});}
-                return {rows:numberRouteRows([...(existing||[]),...added]),imported:added.length,skipped,unreadableDoors:prepared.rows.filter(r=>r.doorCheck?.status==='review'&&!existingUnits.has(unit(r.serviceUnit))).map(r=>r.serviceUnit)};
+                const prepared=combine(report,null,date),fresh=newRows(existing||[],prepared.rows),added=[];
+                for(const r of fresh){if(parseRouteHOSMinutes(r.hos)===null)throw new Error('Check HOS for '+r.serviceUnit+'. Use hours:minutes.');added.push({id:crypto.randomUUID(),cnt:'',door:r.doorCheck?.status==='review'?'':text(r.door),serviceUnit:unit(r.serviceUnit),route:text(r.route),contractor:'',driver:text(r.driver),helper:'',stops:String(number(r.stops,'stops',true)),pcs:String(number(r.pcs,'pieces',true)),cube:roundRouteCube(String(number(r.cube,'Cube'))),hos:formatRouteHOS(r.hos),mileage:String(number(r.mileage,'miles')),uniform:false,uniformNote:'',timeOffDock:'',returned:'',checkedIn:false});}
+                return {rows:numberRouteRows([...(existing||[]),...added]),imported:added.length,skipped:prepared.rows.length-added.length,unreadableDoors:fresh.filter(r=>r.doorCheck?.status==='review').map(r=>r.serviceUnit)};
             };
-            return {read,readAssignments,parse,parseAssignments,combine,apply,unit};
+            return {read,readAssignments,parse,parseAssignments,combine,apply,unit,newRows};
         })();
 
         const RoutePictureImport = (()=>{
@@ -10449,7 +10511,7 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
             latest.current={disabled,onImport};
             useEffect(()=>{alive.current=true;const prevent=event=>{if(isMetricsFileDrag(event.dataTransfer))event.preventDefault();};document.addEventListener('dragover',prevent);document.addEventListener('drop',prevent);return()=>{alive.current=false;request.current++;abort.current?.abort();document.removeEventListener('dragover',prevent);document.removeEventListener('drop',prevent);};},[]);
             const prepared=(()=>{if(!report)return null;try{return RouteWorkbookImport.combine(report,assignments,date);}catch(e){return {error:e.message};}})();
-            const rows=draft||prepared?.rows||[],seen=new Set((existingRows||[]).map(r=>RouteWorkbookImport.unit(r.serviceUnit))),newRows=rows.filter(r=>!seen.has(RouteWorkbookImport.unit(r.serviceUnit))),skipped=rows.length-newRows.length;
+            const rows=draft||prepared?.rows||[],newRows=RouteWorkbookImport.newRows(existingRows||[],rows),skipped=rows.length-newRows.length;
             const load=async(kind,files)=>{
                 if(latest.current.disabled||busy)return;setError('');setNotice('');
                 if(files.length!==1){setError('Choose one file at a time.');return;}
@@ -10463,7 +10525,7 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
             };
             const drop=kind=>event=>{event.preventDefault();event.stopPropagation();if(!busy&&!disabled)load(kind,getDroppedMetricsFiles(event.dataTransfer));};
             const drag=event=>{if(isMetricsFileDrag(event.dataTransfer)){event.preventDefault();event.stopPropagation();event.dataTransfer.dropEffect=disabled||busy?'none':'copy';}};
-            const edit=(unit,field,value)=>setDraft(rows.map(row=>row.serviceUnit===unit?{...row,[field]:value}:row));
+            const edit=(target,field,value)=>setDraft(rows.map(row=>row===target?{...row,[field]:value}:row));
             const add=()=>{try{if(disabled||busy||prepared?.error)return;const result=latest.current.onImport({name:report.name,rows});setNotice(result.imported+' route(s) added. '+result.skipped+' already in this table were skipped. '+(result.unreadableDoors.length?'Unreadable screenshot doors left blank: '+result.unreadableDoors.join(', ')+'. ':'')+'Select Save Changes to save.');setReport(null);setAssignments(null);setDraft(null);setError('');}catch(e){setError(e.message);}};
             const button='px-3 py-2 rounded-lg border border-indigo-500/40 text-indigo-300 text-xs font-bold hover:bg-indigo-500/10 disabled:opacity-50';
             return <section ref={card} aria-label="Route file import" className="mb-4 pb-4 border-b border-slate-700">
@@ -10480,7 +10542,7 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
                         <div className="text-sm font-semibold text-slate-200">{newRows.length} routes to add · {skipped} already in the table</div>
                         <p className="text-xs text-slate-400">Count numbers automatically. Contractor, Driver and Helper start blank.</p>
                         {prepared.warnings.map(message=><p className="text-xs text-amber-300" key={message}>{message}</p>)}
-                        <div className="overflow-auto max-h-96 rounded-lg border border-slate-600"><table className="w-full min-w-[1100px] text-xs text-slate-200"><thead><tr>{ROUTE_COLUMNS.map(col=><th className="bg-slate-900 p-2 text-left sticky top-0" key={col.key}>{col.label}</th>)}</tr></thead><tbody>{newRows.map((row,index)=><tr key={row.serviceUnit} className="bg-slate-800 border-t border-slate-700">{ROUTE_COLUMNS.map(col=><td key={col.key} className="p-1 border-r border-slate-700">{col.key==='cnt'?String((existingRows||[]).length+index+1):['door','route','stops','pcs','cube','hos','mileage'].includes(col.key)?<input aria-label={'Preview '+col.label+' '+row.serviceUnit} className="w-full min-w-[4rem] bg-slate-900 border border-slate-600 rounded px-2 py-1 text-slate-100" value={row[col.key]??''} onChange={e=>edit(row.serviceUnit,col.key,e.target.value)}/>:['serviceUnit','driver'].includes(col.key)?row[col.key]:''}</td>)}</tr>)}</tbody></table></div>
+                        <div className="overflow-auto max-h-96 rounded-lg border border-slate-600"><table className="w-full min-w-[1100px] text-xs text-slate-200"><thead><tr>{ROUTE_COLUMNS.map(col=><th className="bg-slate-900 p-2 text-left sticky top-0" key={col.key}>{col.label}</th>)}</tr></thead><tbody>{newRows.map((row,index)=><tr key={rows.indexOf(row)} className="bg-slate-800 border-t border-slate-700">{ROUTE_COLUMNS.map(col=><td key={col.key} className="p-1 border-r border-slate-700">{col.key==='cnt'?String((existingRows||[]).length+index+1):['door','route','stops','pcs','cube','hos','mileage'].includes(col.key)?<input aria-label={'Preview '+col.label+' '+row.serviceUnit} className="w-full min-w-[4rem] bg-slate-900 border border-slate-600 rounded px-2 py-1 text-slate-100" value={row[col.key]??''} onChange={e=>edit(row,col.key,e.target.value)}/>:['serviceUnit','driver'].includes(col.key)?row[col.key]:''}</td>)}</tr>)}</tbody></table></div>
                         <div className="flex gap-2"><button type="button" disabled={disabled||!!busy||!newRows.length} className={button} onClick={add}>Add {newRows.length} routes to table</button><button type="button" disabled={!!busy} className={button} onClick={()=>{request.current++;setReport(null);setAssignments(null);setDraft(null);setError('');}}>Cancel import</button></div>
                     </>}
                 </div>}
@@ -13655,6 +13717,16 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
             const clean=value=>String(value ?? '').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
             return JSON.stringify([dateKey,String(row.id),spec.kind,...['serviceUnit','contractor','driver','helper'].map(key=>clean(row[key]))]);
         };
+        const routeHasWarehouseArrival = (row,dateKey,site=ACTIVE_LOCATION) => {
+            if (!row || site!==ACTIVE_LOCATION) return false;
+            if (row.checkedIn===true) return true;
+            if (row.driverAssignmentNeedsReview || !String(row.driver ?? '').trim()
+                || !portalSegment(row.driverArrivalRequestId) || !portalSegment(row.driverArrivalRosterId)
+                || !hosInstant(row.driverArrivedAt) || getPreloadClock(new Date(row.driverArrivedAt)).dateKey!==dateKey) return false;
+            // Older assignments can be matched to the roster by the driver service without an explicit ID on the row.
+            const assigned=String(row.driverRosterId ?? '').trim(), reported=String(row.driverArrivalRosterId);
+            return !assigned || assigned===reported;
+        };
         const sameDayArrivalState = (row,dateKey) => {
             const assignmentKey=sameDayArrivalAssignmentKey(row,dateKey),saved=row?.sameDayArrival;
             return saved?.dateKey===dateKey && saved.assignmentKey===assignmentKey ? saved : {dateKey,assignmentKey,eta:preloadClockValue(sameDayArrivalSpec(row)?.deadline)};
@@ -13665,11 +13737,12 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
             const counts=new Map();rows.forEach(row=>counts.set(String(row.id),(counts.get(String(row.id))||0)+1));
             return rows.filter(row=>counts.get(String(row.id))===1).map(row=>{
                 const spec=sameDayArrivalSpec(row),state=sameDayArrivalState(row,dateKey),eta=parsePreloadEtaMinutes(state.eta);
-                const confirmed=Number.isFinite(Date.parse(state.confirmedAt)) && getPreloadClock(new Date(state.confirmedAt)).dateKey===dateKey;
+                const manualConfirmation=Number.isFinite(Date.parse(state.confirmedAt)) && getPreloadClock(new Date(state.confirmedAt)).dateKey===dateKey;
+                const confirmed=manualConfirmation || routeHasWarehouseArrival(row,dateKey,location);
                 const today=dateKey===clock.dateKey,now=clock.minutes;
                 let kind='waiting',tone='waiting',label='Starts '+preloadClockLabel(spec.deadline),showReminder=false;
                 let message='The arrival check starts at '+preloadClockLabel(spec.deadline)+' Central.';
-                if (confirmed) {kind='confirmed';tone='green';label='Arrived';message='The team has been confirmed at the warehouse.';}
+                if (confirmed) {kind='confirmed';tone='green';label='Arrived';message=(manualConfirmation || row.checkedIn===true)?'The team has been confirmed at the warehouse.':'The driver reported arriving at the warehouse. Dispatch acknowledgement is pending.';}
                 else if (!today) {label=dateKey<clock.dateKey?'Not recorded':'Scheduled';message=dateKey<clock.dateKey?'No arrival confirmation was saved for this team.':'Arrival checks will be available on this route date.';}
                 else if (now>=spec.deadline) {
                     showReminder=true;
@@ -13681,7 +13754,7 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
                 }
                 return {row,spec,state,dateKey,eta,kind,tone,label,message,showReminder,
                     signature:JSON.stringify([dateKey,state.assignmentKey,kind,eta,state.unknownUntil || null]),
-                    title:spec.name+(kind==='missing-eta'?' team ETA needed':tone==='red'?' arrival not confirmed':' arrival check')};
+                    title:spec.name+(confirmed?' team arrived':kind==='missing-eta'?' team ETA needed':tone==='red'?' arrival not confirmed':' arrival check')};
             });
         };
         const saveSameDayArrivalChange = async ({dateKey,rowId,assignmentKey,action,etaValue,actorUid,actorName,timestamp}) => {
@@ -13704,7 +13777,7 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
                 if (matches.length!==1 || !sameDayArrivalSpec(matches[0]) || sameDayArrivalAssignmentKey(matches[0],dateKey)!==assignmentKey)
                     throw new Error('The same-day assignment changed. Reopen the arrival check for the current team.');
                 const row=matches[0],current=sameDayArrivalState(row,dateKey);
-                if (Number.isFinite(Date.parse(current.confirmedAt)) && getPreloadClock(new Date(current.confirmedAt)).dateKey===dateKey) return {recap};
+                if (routeHasWarehouseArrival(row,dateKey) || (Number.isFinite(Date.parse(current.confirmedAt)) && getPreloadClock(new Date(current.confirmedAt)).dateKey===dateKey)) return {recap};
                 const arrival={...current,dateKey,assignmentKey,updatedAt:at.toISOString(),updatedBy:actorName,updatedByUid:actorUid};
                 delete arrival.unknownUntil;
                 if (action==='eta') arrival.eta=preloadClockValue(eta);
@@ -13748,13 +13821,31 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
             return { dateKey: now.toLocaleDateString('en-CA', { timeZone: ACTIVE_LOCATION_TIME_ZONE }),
                 minutes: (Number(parts.find(part => part.type === 'hour')?.value) % 24) * 60 + Number(parts.find(part => part.type === 'minute')?.value) };
         };
-        const hasLinkedPreloadArrived = (team, notes = [], schedule = {}) => Boolean(team && (
-            team.preloadArrival.confirmedAt || notes.some(note => note.preloadArrivalConfirmed && note.preloadAssignmentId === team.preloadArrival.assignmentId)
-            || (String(schedule.status || '').toLowerCase() === 'arrived' && schedule.lastUpdatedAt >= team.preloadArrival.assignedAt)));
+        const isPreloadArrivedStatus = status => ['arrived','completed','compliant'].includes(String(status || '').trim().toLowerCase());
+        const hasLinkedPreloadArrived = (team, notes = [], schedule = {}, dateKey = team?.preloadArrival?.date) => {
+            const link=team?.preloadArrival;
+            if (!link?.assignmentId || !dateKey || link.date!==dateKey) return false;
+            return routeHasWarehouseArrival(team,dateKey) || Boolean(link.confirmedAt)
+                || notes.some(note=>note?.preloadArrivalConfirmed && note.preloadAssignmentId===link.assignmentId
+                    && (!note.preloadArrivalDate || note.preloadArrivalDate===dateKey))
+                || (isPreloadArrivedStatus(schedule.status) && schedule.lastUpdatedAt>=link.assignedAt);
+        };
+        const preloadScheduleView = (recap, schedule, dateKey) => {
+            const saved=schedule || {contractor:'',door:'',status:'Pending'};
+            const team=getLinkedPreloadTeam(recap?.routeTable || [],dateKey);
+            if (!team) return saved;
+            const arrivalOnRoute=hasLinkedPreloadArrived(team,recap?.shiftNotes || [],{},dateKey);
+            const staleStatus=isPreloadArrivedStatus(saved.status) && !(saved.lastUpdatedAt>=team.preloadArrival.assignedAt);
+            return {...saved,contractor:team.contractor || '',status:arrivalOnRoute?'Arrived':staleStatus?'Pending':saved.status,
+                arrivalOnRoute,linkedAssignmentId:team.preloadArrival.assignmentId,linkedRowId:team.id};
+        };
+        const canSharePreloadSchedule = (expected,current) => Boolean(expected && current && !isPreloadArrivedStatus(current.status)
+            && expected.linkedAssignmentId===current.linkedAssignmentId && expected.linkedRowId===current.linkedRowId
+            && expected.contractor===current.contractor && expected.door===current.door);
         const getPreloadArrivalAlert = ({ rows = [], notes = [], schedule = {}, dateKey, clock }) => {
             if (dateKey !== clock.dateKey) return null;
             const team = getLinkedPreloadTeam(rows, dateKey);
-            if (!team || hasLinkedPreloadArrived(team, notes, schedule)) return null;
+            if (!team || hasLinkedPreloadArrived(team, notes, schedule, dateKey)) return null;
             const eta = parsePreloadEtaMinutes(team.timeOffDock), now = clock.minutes;
             const nextUnknown = Number(team.preloadArrival.unknownUntil) || 1020;
             let kind, tone, due;
@@ -13828,6 +13919,7 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
                 if (!row) return row;
                 const id=String(row.id);
                 row=reconcileRouteDriverEdit(baseRoutes.get(id),localRoutes.get(id),remoteRoutes.get(id),row,saving);
+                row=reconcileRouteFiling(baseRoutes.get(id),localRoutes.get(id),remoteRoutes.get(id),row,saving);
                 const { preloadArrival, ...rest } = row;
                 return selected && String(row.id) === String(selected.id)
                     ? { ...rest, preloadArrival: selected.preloadArrival } : rest;
@@ -13853,7 +13945,7 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
                 const team = getLinkedPreloadTeam(recap.routeTable, dateKey);
                 if (!team || String(team.id) !== String(rowId) || team.preloadArrival.assignmentId !== assignmentId)
                     throw new Error('The preload assignment changed. Reopen the reminder for the current team.');
-                if (hasLinkedPreloadArrived(team, recap.shiftNotes, schedule)) return { recap, schedule };
+                if (hasLinkedPreloadArrived(team, recap.shiftNotes, schedule, dateKey)) return { recap, schedule };
                 const nextTeam = { ...team, preloadArrival: { ...team.preloadArrival } };
                 delete nextTeam.preloadArrival.unknownUntil;
                 let nextSchedule = schedule, notes = recap.shiftNotes || [];
@@ -14067,9 +14159,9 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
         let dashboardSoundSettings = defaultDashboardSoundSettings();
         let dashboardSoundNextAt = 0;
         const activeDashboardSounds = new Set();
-        const stopDashboardSounds = eventKey => {
+        const stopDashboardSounds = (eventKey,scope) => {
             for (const sound of [...activeDashboardSounds]) {
-                if (eventKey && sound.eventKey !== eventKey) continue;
+                if ((eventKey && sound.eventKey !== eventKey) || (scope && sound.scope!==scope)) continue;
                 clearTimeout(sound.timer);
                 try { sound.synth.dispose(); } catch (_) {}
                 activeDashboardSounds.delete(sound);
@@ -14105,7 +14197,7 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
                 preset.notes.forEach((note, index) => synth.triggerAttackRelease(note, preset.duration, start + index * preset.spacing));
                 const length = (preset.notes.length - 1) * preset.spacing + preset.release + 0.8;
                 if (!options.preview) dashboardSoundNextAt = start + length;
-                const sound = { eventKey: soundKey, synth, timer: null };
+                const sound = { eventKey: soundKey, scope:options.scope, synth, timer: null };
                 sound.timer = setTimeout(() => { try { synth.dispose(); } catch (_) {} activeDashboardSounds.delete(sound); }, Math.ceil((start - clock + length) * 1000));
                 activeDashboardSounds.add(sound);
                 return true;
@@ -14869,14 +14961,16 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
         const DataExportFormat = ({value,onChange}) => <label className="inline-flex items-center gap-2 text-xs text-slate-400"><span>Format</span><select aria-label="Export format" value={value} onChange={event=>onChange(event.target.value)} className="rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5 text-sm font-medium text-slate-200 outline-none focus:border-indigo-400"><option value="xlsx">Excel (.xlsx)</option><option value="csv">CSV (.csv)</option></select></label>;
         const dataReportDates = (start,end) => start&&end?`Dates: ${start} to ${end}.`:start?`Dates: from ${start}.`:end?`Dates: through ${end}.`:'All saved dates.';
         const dataReportFilenameRange = (start,end) => start&&end?`${start}_to_${end}`:start?`from_${start}`:end?`through_${end}`:'All_Dates';
-        const routeDataReport = (records,{current=false,date='',start='',end=''}={}) => {
+        const routeDataReport = (records,{current=false,date='',start='',end='',site=ACTIVE_LOCATION,lists}={}) => {
             const names={cnt:'Count',door:'Door',serviceUnit:'Route number',route:'Route',contractor:'Contractor',driver:'Driver',helper:'Helper',stops:'Stops',pcs:'Pieces',cube:'Cube',hos:'HOS',mileage:'Mileage',uniform:'Uniform',timeOffDock:'ETA',returned:'Returned',checkedIn:'Checked in'};
             const numeric={cnt:'integer',stops:'integer',pcs:'integer',cube:'cube',hos:'duration',mileage:'decimal'};
             const routeColumns=ROUTE_COLUMNS.map(column=>({label:names[column.key]||column.label,csvLabel:column.label,type:column.type==='time'?'time':numeric[column.key]||'text',width:['contractor','driver','helper'].includes(column.key)?27:column.key==='route'?23:['serviceUnit','hos','timeOffDock'].includes(column.key)?18:14}));
+            routeColumns.push({label:'HOS source',type:'text',width:29});
             const columns=current?routeColumns:[{label:'Date',type:'date',width:16},...routeColumns];
             const rows=records.flatMap(record=>(record.routeTable||[]).map((original,rowIndex)=>{
-                const route=normalizeRouteTablePrefixes([original])[0];
-                const values=ROUTE_COLUMNS.map(column=>column.key==='cnt'?String(rowIndex+1):column.type==='checkbox'?(route[column.key]?'Yes':'No'):column.type==='custom_uniform'?(route.uniform?'Yes':route.uniformNote||'No'):column.key==='cube'?roundRouteCube(route.cube)??'':column.key==='hos'?formatRouteHOS(route.hos):route[column.key]??'');
+                const route=normalizeRouteTablePrefixes([original])[0], hours=routeHOS(route,site,record.date,lists);
+                const values=ROUTE_COLUMNS.map(column=>column.key==='cnt'?String(rowIndex+1):column.type==='checkbox'?(route[column.key]?'Yes':'No'):column.type==='custom_uniform'?(route.uniform?'Yes':route.uniformNote||'No'):column.key==='cube'?roundRouteCube(route.cube)??'':column.key==='hos'?hosTimeText(hours.minutes):column.key==='returned'?routeReturnLabel(route):route[column.key]??'');
+                values.push(hours.source);
                 return current?values:[record.date,...values];
             }));
             return {title:current?'Routes':'Historical routes',sheetName:'Routes',context:current?`Route date: ${date}.`:dataReportDates(start,end),filename:'Final_Mile_Routes_'+(current?date:dataReportFilenameRange(start,end)),columns,rows,freezeColumns:current?3:4};
@@ -17243,8 +17337,8 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
                 driver.phone = phone;
                 for (const {company} of companies) {
                     company.phone = phone;
-                    company.ownerDriverId = String(driver.id);
-                    company.ownerContactRole = role;
+                    // A legacy name match can synchronize a contact phone. Only an explicit
+                    // roster selection establishes the working owner's portal identity.
                     if (previousDriver && contactNameIdentityKey(company.owner) === contactNameIdentityKey(previousDriver.name)) company.owner = driver.name;
                 }
             }
@@ -17280,17 +17374,26 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
             if ((lists[tab] || []).some(item => String(item.id) !== String(editingId) && nameKey(item) === key && sameCompany(item,draft))) throw new Error('This contact is already in this list. Edit the existing record instead.');
             if(draft.allowSimilarName!==true&&getMasterContactNameMatches(lists,tab,draft,editingId).length)throw new Error('Possible duplicate name. Choose the existing contact below, or confirm this is a different person.');
         };
-        const ContractorOwnerDriverLink = ({value, onChange, drivers = [], helpers = [], companyId, fieldId}) => {
+        const ContractorOwnerDriverLink = ({value, onChange, drivers = [], helpers = [], companyId, fieldId, disabled=false}) => {
             const company = {...value, id: companyId};
+            const ownerOptions=(people,role)=>{
+                const names=new Set(), repeated=new Set();
+                for(const person of people){
+                    const key=contactNameIdentityKey(person.name);
+                    if(names.has(key))repeated.add(key);
+                    names.add(key);
+                }
+                return sortMasterPeople(people).map(person=><option key={person.id} value={role+':'+person.id}>{person.name}{repeated.has(contactNameIdentityKey(person.name))?' · '+person.id:''}{person.phone?' · '+displayTeamPhone(person.phone):''}</option>);
+            };
             const linked = resolveContractorOwnerDriver(company, drivers, helpers);
             const candidates = contractorOwnerDriverMatches(company, drivers, helpers);
             const selectedRole = value.ownerContactRole === 'helpers' ? 'helpers' : 'drivers';
             const selectedPeople = selectedRole === 'helpers' ? helpers : drivers;
             const missingLink = Boolean(value.ownerDriverId && !selectedPeople.some(person => String(person.id) === String(value.ownerDriverId)));
             const possibleContacts = value.ownerContactSeparate!==true && !linked && !candidates.length ? [['drivers',drivers],['helpers',helpers]].flatMap(([role,people])=>getMasterContactNameMatches({[role]:people},role,{name:value.owner,phone:value.phone,contractorId:companyId}).map(match=>({...match.person,contactRole:role}))) : [];
-            return <div className="mt-2">
+            return <fieldset className="mt-2" disabled={disabled}>
                 <label htmlFor={fieldId} className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Link owner to existing contact (Optional)</label>
-                <select id={fieldId} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:ring-1 focus:ring-indigo-500 outline-none" value={value.ownerContactSeparate === true ? '__separate__' : linked ? `${linked.contactRole}:${linked.id}` : value.ownerDriverId ? `${selectedRole}:${value.ownerDriverId}` : ''} onChange={event => {
+                <select id={fieldId} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:ring-1 focus:ring-indigo-500 outline-none" value={value.ownerContactSeparate === true ? '__separate__' : value.ownerDriverId ? `${selectedRole}:${value.ownerDriverId}` : ''} onChange={event => {
                     const separator = event.target.value.indexOf(':'), role = event.target.value.slice(0,separator), id = event.target.value.slice(separator+1);
                     const person = (role === 'helpers' ? helpers : role === 'drivers' ? drivers : []).find(person => String(person.id) === id);
                     onChange(person ? {...value, ownerDriverId: String(person.id), ownerContactRole: role, ownerContactSeparate: false, owner: person.name, phone: displayTeamPhone(person.phone) || value.phone || ''} : {...value, ownerDriverId: '', ownerContactSeparate: event.target.value === '__separate__'});
@@ -17298,14 +17401,15 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
                     <option value="">Match by owner name</option>
                     <option value="__separate__">Keep separate contact</option>
                     {missingLink && <option value={`${selectedRole}:${value.ownerDriverId}`}>Linked contact no longer listed</option>}
-                    <optgroup label="Drivers">{sortMasterPeople(drivers).map(person => <option key={person.id} value={`drivers:${person.id}`}>{person.name}{person.phone ? ` · ${displayTeamPhone(person.phone)}` : ''}</option>)}</optgroup>
-                    <optgroup label="Helpers">{sortMasterPeople(helpers).map(person => <option key={person.id} value={`helpers:${person.id}`}>{person.name}{person.phone ? ` · ${displayTeamPhone(person.phone)}` : ''}</option>)}</optgroup>
+                    <optgroup label="Drivers">{ownerOptions(drivers,'drivers')}</optgroup>
+                    <optgroup label="Helpers">{ownerOptions(helpers,'helpers')}</optgroup>
                 </select>
                 {linked && <p className="text-[10px] text-slate-400 mt-1">Phone stays synced with this {linked.contactRole === 'helpers' ? 'helper' : 'driver'}'s record.</p>}
+                {linked && value.ownerDriverId && companyId && String(linked.contractorId ?? '')!==String(companyId) && <p className="text-[10px] text-amber-300 mt-1">To give this owner access to their own routes, assign this company on their roster record and confirm the contractor account in Settings.</p>}
                 {candidates.length > 1 && <p role="status" className="text-[10px] text-amber-300 mt-1">Multiple contacts match this owner. Review Drivers and Helpers, then choose the correct contact.</p>}
                 {!linked && candidates.length === 1 && displayTeamPhone(value.phone) && displayTeamPhone(candidates[0].phone) && displayTeamPhone(value.phone) !== displayTeamPhone(candidates[0].phone) && <p role="status" className="text-[10px] text-amber-300 mt-1">Owner and contact phone numbers differ. Select the matching person to use one contact.</p>}
                 {possibleContacts.length>0&&<div role="status" className="mt-2 text-xs text-slate-300"><p>Possible spelling match. Choose the existing person:</p>{possibleContacts.map(person=><button key={`${person.contactRole}:${person.id}`} type="button" className="block w-full rounded px-2 py-1 text-left font-semibold text-slate-100 hover:bg-slate-700" onClick={()=>onChange({...value,owner:person.name,ownerDriverId:String(person.id),ownerContactRole:person.contactRole,ownerContactSeparate:false,phone:displayTeamPhone(person.phone)||value.phone||''})}>Use {person.name} · {person.contactRole==='helpers'?'Helper':'Driver'}</button>)}</div>}
-            </div>;
+            </fieldset>;
         };
 
         const getRouteNameDetails = (col, value, lists = {}, row = {}) => {
@@ -17313,13 +17417,19 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
             if (!name || !['contractor','driver','helper'].includes(col?.key)) return null;
             const contractors=lists.contractors || [];
             if (col.key==='contractor') {
-                const company=contractors.find(item=>normalizeContractorNameKey(item.name)===normalizeContractorNameKey(name));
+                const filed=row.contractorId!=null && row.contractorId!=='' || row.contractorRosterId!=null && row.contractorRosterId!=='';
+                const named=contractors.filter(item=>normalizeContractorNameKey(item.name)===normalizeContractorNameKey(name));
+                const matches=filed ? contractors.filter(item=>String(item.id)===routeFiledId(row,'contractor')) : named;
+                const company=matches.length===1 && (!named.length || named.includes(matches[0])) ? matches[0] : undefined;
                 const members=role=>company?.id===undefined || company?.id===null ? [] : sortMasterPeople((lists[role] || []).filter(person=>String(person.contractorId || '')===String(company.id)));
                 return {type:'contractor',name:company?.name || name,owner:String(company?.owner || '').trim() || 'Owner not added',phone:getContractorContactPhone(company,lists) || 'Phone not added',drivers:members('drivers'),helpers:members('helpers'),found:Boolean(company)};
             }
-            const peopleMatches=(lists[col.key==='driver'?'drivers':'helpers'] || []).filter(item=>masterContactIdentityKeys(item).includes(contactNameIdentityKey(name)));
+            const id=col.key==='driver'?row.driverRosterId:row.helperRosterId;
+            const filed=id!=null && id!=='';
+            const people=col.key==='helper' && filed ? routeFilingPeople(lists,'helper') : lists[col.key==='driver'?'drivers':'helpers'] || [];
+            const peopleMatches=people.filter(item=>filed ? String(item.id)===String(id) : masterContactIdentityKeys(item).includes(contactNameIdentityKey(name)));
             const assignedMatches=peopleMatches.filter(item=>normalizeContractorNameKey(masterPersonContractorName(item,contractors))===normalizeContractorNameKey(row.contractor));
-            const person=assignedMatches.length===1?assignedMatches[0]:peopleMatches.length===1?peopleMatches[0]:undefined;
+            const person=!filed && assignedMatches.length===1?assignedMatches[0]:peopleMatches.length===1 && (!filed || portalNamesMatch(peopleMatches[0],name))?peopleMatches[0]:undefined;
             const savedCompany=person?.contractorId ? masterPersonContractorName(person,contractors) : '';
             const routeCompany=String(row.contractor || '').trim();
             return {type:'person',role:col.key==='driver'?'Driver':'Helper',name:person?.name || name,phone:displayTeamPhone(person?.phone) || 'Phone not added',contractor:savedCompany || routeCompany || 'Not assigned',contractorLabel:!savedCompany && routeCompany?'Route contractor':'Contractor'};
@@ -17348,8 +17458,8 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
             const preferredTop=anchor.bottom+8+height<=viewport.height-margin ? anchor.bottom+8 : anchor.top-height-8;
             return {left,top:Math.max(margin,Math.min(preferredTop,viewport.height-height-margin)),width,maxHeight};
         };
-        const RouteNameDetails = ({col,value,masterLists,row}) => {
-            const details=useMemo(()=>getRouteNameDetails(col,value,masterLists,row),[col.key,value,masterLists,row?.contractor]);
+        const RouteNameDetails = ({col,value,masterLists,row,detailsOverride}) => {
+            const details=useMemo(()=>detailsOverride || getRouteNameDetails(col,value,masterLists,row),[detailsOverride,col?.key,value,masterLists,row]);
             const [open,setOpen]=useState(false),[position,setPosition]=useState(null);
             const [popupId]=useState(()=>`route-name-${crypto.randomUUID()}`);
             const triggerRef=useRef(null),popupRef=useRef(null),timerRef=useRef(null),hoverTimerRef=useRef(null),skipFocusRef=useRef(false);
@@ -17363,7 +17473,7 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
                 setPosition(previous=>sameSavedValue(previous,next)?previous:next);
             };
             const show=()=>{if(!details)return;cancelHover();cancelClose();document.dispatchEvent(new CustomEvent('route-name-details-open',{detail:popupId}));place();setOpen(true);};
-            const scheduleHover=event=>{cancelHover();cancelClose();if(open || event.pointerType==='touch' || !details)return;hoverTimerRef.current=setTimeout(()=>{hoverTimerRef.current=null;if(triggerRef.current?.matches(':hover'))show();},1000);};
+            const scheduleHover=event=>{cancelHover();cancelClose();if(open || event.pointerType==='touch' || !details)return;if(details.type==='hos'){show();return;}hoverTimerRef.current=setTimeout(()=>{hoverTimerRef.current=null;if(triggerRef.current?.matches(':hover'))show();},1000);};
             const scheduleClose=()=>{cancelHover();cancelClose();timerRef.current=setTimeout(()=>{timerRef.current=null;if(!popupRef.current?.contains(document.activeElement) && document.activeElement!==triggerRef.current){setOpen(false);setPosition(null);}},220);};
             const closeAndFocus=()=>{close();if(document.activeElement!==triggerRef.current){skipFocusRef.current=true;triggerRef.current?.focus();}};
             useLayoutEffect(()=>{if(open && details)place();},[open,details]);
@@ -17381,14 +17491,14 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
             useEffect(()=>()=>{cancelHover();},[details]);
             if(!details)return <span className={`font-medium ${value?'text-slate-200':'text-slate-600'}`}>{value || '-'}</span>;
             return <>
-                <button type="button" ref={triggerRef} className="route-name-trigger" aria-haspopup="dialog" aria-expanded={open} aria-controls={open?popupId:undefined}
+                <button type="button" ref={triggerRef} className="route-name-trigger" aria-label={details.type==='hos'?'HOS details for '+details.role:undefined} aria-haspopup="dialog" aria-expanded={open} aria-controls={open?popupId:undefined}
                     onPointerEnter={scheduleHover} onPointerLeave={scheduleClose} onFocus={()=>{if(skipFocusRef.current){skipFocusRef.current=false;return;}show();}}
                     onBlur={event=>{if(!popupRef.current?.contains(event.relatedTarget))scheduleClose();}} onClick={show}>{value}</button>
                 {open && position && createPortal(<section id={popupId} ref={popupRef} className="route-name-popup" role="dialog" aria-modal="false" aria-labelledby={`${popupId}-heading`}
                     data-dashboard-edit-ignore="true" data-panel-screenshot-ignore="true" style={position} onPointerEnter={cancelClose} onPointerLeave={scheduleClose}
                     onFocusCapture={cancelClose} onBlurCapture={event=>{if(!popupRef.current?.contains(event.relatedTarget) && event.relatedTarget!==triggerRef.current)scheduleClose();}}>
-                    <header className="route-name-header"><div><span className="route-name-eyebrow">{details.type==='contractor'?'Contractor':details.role}</span><h3 id={`${popupId}-heading`}>{details.name}</h3></div><button type="button" className="route-name-close" aria-label="Close name details" onClick={closeAndFocus}><X /></button></header>
-                    {details.type==='contractor'?<>
+                    <header className="route-name-header"><div><span className="route-name-eyebrow">{details.type==='contractor'?'Contractor':details.role}</span><h3 id={`${popupId}-heading`}>{details.name}</h3></div><button type="button" className="route-name-close" aria-label={details.type==='hos'?'Close HOS details':'Close name details'} onClick={closeAndFocus}><X /></button></header>
+                    {details.type==='hos'?<><dl className="route-name-contact">{details.lines.map(([label,text])=><div key={label}><dt>{label}</dt><dd>{text}</dd></div>)}</dl><footer className="route-name-footer">{details.source}</footer></>:details.type==='contractor'?<>
                         <div className="route-name-owner"><span>Owner</span><strong tabIndex={0} title={details.phone} aria-label={`${details.owner}, phone: ${details.phone}`}>{details.owner}</strong></div><div className="route-name-trunk" aria-hidden="true" />
                         <div className="route-name-branches">{[['Drivers',details.drivers,Truck],['Helpers',details.helpers,Users]].map(([label,people,Icon])=><div className="route-name-branch" key={label}><h4><Icon aria-hidden="true" />{label}</h4>{people.length?<ul>{people.map(person=><li key={person.id} tabIndex={0} title={displayTeamPhone(person.phone) || 'Phone not added'} aria-label={`${person.name}, phone: ${displayTeamPhone(person.phone) || 'Phone not added'}`}>{person.name}</li>)}</ul>:<p className="route-name-empty">No {label.toLowerCase()} linked yet.</p>}</div>)}</div>
                         <footer className="route-name-footer">{details.found?'People assigned to this contractor in Master Lists':'Add this contractor in Master Lists to show its owner and team.'}</footer>
@@ -17513,12 +17623,21 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
             if(desktopNotificationContext.uid!==account?.uid)closeDesktopBanners();
             desktopNotificationContext={uid:account?.uid || null,owner:isOwnerAccount(account),open};
         };
-        const showDesktopAlert=async ({key,title,body,target,ownerOnly=false,test=false})=>{
+        const isPreloadManagerSignature = key => /^(missingEta|lateEta|arrivalOverdue):/.test(key);
+        const isPreloadReminderKey = key => key.startsWith('preload-arrival:') || key.startsWith('preload-message:');
+        const closePreloadDesktopAlert = key => {
+            const tag=desktopNotificationContext.uid+':'+key;
+            for(const banner of desktopNotificationBanners) if(banner.tag===tag) {
+                banner.close();
+                desktopNotificationBanners.delete(banner);
+            }
+        };
+        const showDesktopAlert=async ({key,title,body,target,ownerOnly=false,test=false,stillActive})=>{
             const uid=desktopNotificationContext.uid;
             if(!uid || !desktopNotificationsSupported() || window.Notification.permission!=='granted' || !desktopNotificationsEnabled(uid) || (ownerOnly && !desktopNotificationContext.owner))return false;
             if(!test && document.visibilityState==='visible' && document.hasFocus())return false;
             const deliver=()=>{
-                if(desktopNotificationContext.uid!==uid || !desktopNotificationsEnabled(uid) || window.Notification.permission!=='granted')return false;
+                if(desktopNotificationContext.uid!==uid || !desktopNotificationsEnabled(uid) || window.Notification.permission!=='granted' || (stillActive && !stillActive()))return false;
                 const seenKey='fmo-laptop-seen:'+uid,now=Date.now(),stampKey=uid+':'+key;
                 let seen={};try{seen=JSON.parse(locationLocalStorage.getItem(seenKey) || '{}') || {};}catch(_){}
                 if(!test && (seen[key] || desktopNotificationMemory.has(stampKey)))return false;
@@ -17650,7 +17769,7 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
                 if(!managerAlertStateMatches(dismissals,alert.id,alert.dismissalKey,alert.contentDismissalKey)) alerts.push(alert);
             };
             const schedule=schedules[day] || {}, team=getLinkedPreloadTeam(current?.routeTable || [],day);
-            const arrived=hasLinkedPreloadArrived(team,current?.shiftNotes || [],schedule);
+            const arrived=hasLinkedPreloadArrived(team,current?.shiftNotes || [],schedule,day);
             const preloadDetails=team ? [['Contractor',team.contractor || 'Not assigned'],['Driver',team.driver || 'Not assigned'],['Helper',team.helper || 'Not assigned'],['Loading date',day],['Dock door',String(schedule.door || 'Not assigned')]] : [['Contractor',schedule.contractor || 'Not assigned'],['Loading date',day],['Dock door',String(schedule.door || 'Not assigned')]];
             const preloadTarget={section:'preload',dateKey:day};
             if(team && !arrived) {
@@ -17793,7 +17912,7 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
             </article>;
         };
 
-        // HOS is a read-only estimate from saved regular-route ETAs, starting at 5:30 AM.
+        // Operational route hours. The driver portal owns the recorded duration and session.
         const hosDateKey = value => {
             const key = String(value || '');
             if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return '';
@@ -17823,33 +17942,130 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
         const hosDuration = minutes => minutes == null ? '—' : `${Math.floor(minutes/60)}h ${String(minutes%60).padStart(2,'0')}m`;
         const hosDisplayDate = key => new Date(key+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
         const hosNormalize = value => String(value ?? '').trim().replace(/\s+/g,' ').toLocaleLowerCase('en-US');
-        const hosBuildRows = records => (Array.isArray(records)?records:[]).flatMap(record => {
-            const date = hosDateKey(record?.date);
-            if (!date) return [];
-            return (Array.isArray(record.routeTable)?record.routeTable:[]).flatMap((route,index) => {
-                if (!route || !['serviceUnit','route','driver','contractor'].some(key=>String(route[key]??'').trim())) return [];
-                if (isSameDayRoute({route:[route.route,route.serviceUnit].filter(Boolean).join(' ')})) return [];
-                const etaText = String(route.timeOffDock ?? '').trim();
-                const etaMinutes = hosEtaMinutes(etaText);
-                const status = !etaText ? 'Missing ETA' : etaMinutes==null || etaMinutes<330 ? 'Check ETA' : 'Calculated';
-                return [{key:`${date}-${route.id ?? index}`,date,routeNumber:String(route.serviceUnit || route.route || '').trim(),routeName:String(route.route || '').trim(),driver:String(route.driver || '').trim(),contractor:String(route.contractor || '').trim(),etaText,etaMinutes,startMinutes:330,minutes:status==='Calculated'?etaMinutes-330:null,status}];
+        const hosRosterId = (route,lists) => {
+            if (route.driverAssignmentNeedsReview) return '';
+            if (portalSegment(route.driverRosterId)) {
+                const id = String(route.driverRosterId);
+                const matches = (lists?.drivers || []).filter(person=>String(person.id)===id);
+                return !matches.length || (matches.length===1 && portalNamesMatch(matches[0],route.driver)) ? id : '';
+            }
+            const matches = portalRosterMatches(lists || {},route.driver), person = matches[0];
+            if (matches.length!==1 || !lists?.drivers?.includes(person) || !portalSegment(person.id)) return '';
+            return portalName(route.driver).includes(' ') || person.nameAliases?.some(alias=>portalName(alias)===portalName(route.driver)) ? String(person.id) : '';
+        };
+        const hosInstant = value => typeof value==='string' && Number.isFinite(Date.parse(value)) && new Date(value).toISOString()===value;
+        const hosSession = (route,site,date,rosterId) => {
+            const work=route.driverRouteWork;
+            if (!rosterId || route.driverAssignmentNeedsReview || !work || work.rosterId!==rosterId || work.site!==site || work.date!==date
+                || work.routeId!==String(route.id) || !['elapsed','dispatch'].includes(work.hoursSource) || !hosInstant(work.startedAt)
+                || (work.endedAt!==null && (!hosInstant(work.endedAt) || work.endedAt<work.startedAt))) return null;
+            return work;
+        };
+        const hosReportedAt = (row,work,rosterId) => {
+            if (work && hosInstant(work.reportedAt) && work.reportedAt>=work.startedAt) return work.reportedAt;
+            if (rosterId && row.driverArrivalRosterId===rosterId && typeof row.driverArrivalRequestId==='string' && portalSegment(row.driverArrivalRequestId)
+                && hosInstant(row.driverArrivedAt) && (!row.driverRouteWork || (work && work.endedAt===row.driverArrivedAt))) return row.driverArrivedAt;
+            return null;
+        };
+        const recordedRouteHOS = (route,site,date,rosterId) => {
+            const work=hosSession(route,site,date,rosterId), saved=route.driverWorkedMinutes;
+            if (rosterId && !route.driverAssignmentNeedsReview && route.driverHoursRosterId===rosterId && Number.isSafeInteger(saved) && saved>=0) {
+                if (work?.hoursSource==='elapsed' && work.endedAt && route.driverArrivalRosterId===rosterId
+                    && route.driverArrivedAt===work.endedAt && (route.checkedIn===true || route.driverArrivalRequestId)
+                    && saved===Math.round((Date.parse(work.endedAt)-Date.parse(work.startedAt))/60000))
+                    {
+                        const reported=hosReportedAt(route,work,rosterId);
+                        const source=!reported?'Recorded · effective return':reported===work.endedAt?'Recorded · Start to arrival':'Recorded · corrected return';
+                        return {minutes:saved,source,recorded:true,elapsed:true,rosterId};
+                    }
+                if ((!route.driverRouteWork || work?.hoursSource==='dispatch') && saved<=1440)
+                    return {minutes:saved,source:'Recorded · dispatch',recorded:true,rosterId};
+            }
+            return null;
+        };
+        const routeHOS = (route,site,date,lists) => {
+            const rosterId=hosRosterId(route,lists), recorded=recordedRouteHOS(route,site,date,rosterId);
+            if (recorded) return recorded;
+            const planned = parseRouteHOSMinutes(route.hos);
+            if (planned!==null) return {minutes:planned,source:'Estimated · plan',rosterId};
+            // A reported arrival can replace timeOffDock with the actual arrival clock.
+            if ((route.driverAssignmentNeedsReview || (route.driverEtaRosterId && route.driverEtaRosterId!==rosterId)) && route.driverEta===route.timeOffDock)
+                return {minutes:null,source:'Unavailable',rosterId};
+            const etaText = String((route.driverArrivedAt || route.driverArrivalRequestId ? route.driverArrivalPreviousEta : route.timeOffDock) ?? '').trim();
+            const etaMinutes = hosEtaMinutes(etaText);
+            if (isSameDayRoute({route:[route.route,route.serviceUnit].join(' ')})) return {minutes:null,source:'Unavailable',rosterId};
+            if (etaMinutes!==null && etaMinutes>=330)
+                return {minutes:etaMinutes-330,source:'Estimated · ETA',etaMinutes,etaText,rosterId};
+            return {minutes:null,source:etaText?'Check ETA':'Missing ETA',etaText,rosterId};
+        };
+        const hosTimeText = minutes => minutes==null?'':Math.floor(minutes/60)+':'+String(minutes%60).padStart(2,'0');
+        const hosDetails = (row,site,date,hours) => {
+            const work=hosSession(row,site,date,hours.rosterId), reported=hosReportedAt(row,work,hours.rosterId);
+            const clock=instant=>new Intl.DateTimeFormat('en-US',{timeZone:ACTIVE_LOCATION_TIME_ZONE,month:'short',day:'numeric',year:'numeric',
+                hour:'numeric',minute:'2-digit',second:'2-digit',timeZoneName:'short'}).format(new Date(instant));
+            const lines=[];
+            if (work) lines.push(['Start',clock(work.startedAt)]);
+            if (reported) lines.push(['I’ve arrived',clock(reported)]);
+            if (work?.endedAt && work.endedAt!==reported) lines.push([reported?'Corrected return':'Effective return',clock(work.endedAt)]);
+            if (work && !work.endedAt) lines.push(['Return',reported?'Cleared by dispatch':'Awaiting return']);
+            if (!lines.length) lines.push(['Driver taps','Unavailable']);
+            return {type:'hos',role:row.serviceUnit || row.route,name:'Route HOS',lines,source:hours.source+(hours.minutes==null?'':' · '+hosTimeText(hours.minutes))};
+        };
+        const RouteHOSValue = ({row,site,date,lists,editing=false}) => {
+            const hours=routeHOS(row,site,date,lists);
+            const details=useMemo(()=>hosDetails(row,site,date,hours),[row,site,date,hours.rosterId,hours.source]);
+            const value=<span className="whitespace-nowrap tabular-nums">{hours.minutes==null?'—':<>{hosTimeText(hours.minutes)} <span className="text-[9px] text-slate-400">{hours.recorded?'Actual':'Est.'}</span></>}</span>;
+            if (editing) return <><span data-panel-screenshot-ignore="true"><RouteNameDetails detailsOverride={details} value="ⓘ"/></span><span className="hidden" data-panel-screenshot-only="true" data-panel-screenshot-display="inline">{value}</span></>;
+            return <RouteNameDetails detailsOverride={details} value={value}/>;
+        };
+        const hosBuildRows = (records,site,lists) => {
+            const rows=(Array.isArray(records)?records:[]).flatMap(record => {
+                const date = hosDateKey(record?.date);
+                if (!date) return [];
+                return (record.routeTable || []).flatMap((route,index) => {
+                    if (!route || !['serviceUnit','route','driver','contractor'].some(key=>String(route[key]??'').trim())) return [];
+                    const hours=routeHOS(route,site,date,lists);
+                    const driver=String(route.driver || '').trim(), id=String(route.id ?? '');
+                    const work=hosSession(route,site,date,hours.rosterId), fromEta=hours.source==='Estimated · ETA';
+                    const localClock=instant=>hosEtaMinutes(taskDueInput(instant).slice(-5));
+                    return [{...hours,date,id,key:JSON.stringify([date,id,index]),driver,routeNumber:String(route.serviceUnit || route.route || '').trim(),
+                        routeName:String(route.route || '').trim(),contractor:String(route.contractor || '').trim(),
+                        startMinutes:fromEta?330:work?localClock(work.startedAt):null,
+                        endMinutes:fromEta?hours.etaMinutes:work?.endedAt?localClock(work.endedAt):null}];
+                });
             });
-        }).sort((a,b)=>b.date.localeCompare(a.date)||a.driver.localeCompare(b.driver)||a.routeNumber.localeCompare(b.routeNumber,undefined,{numeric:true}));
+            const ids=new Map(), driverDays=new Map(), namedDays=new Map();
+            const count=(map,key)=>map.set(key,(map.get(key)||0)+1);
+            for (const row of rows) {
+                if (row.id) count(ids,JSON.stringify([row.date,row.id]));
+                if (row.rosterId) count(driverDays,JSON.stringify([row.date,row.rosterId]));
+                count(namedDays,JSON.stringify([row.date,hosNormalize(row.driver)]));
+            }
+            for (const row of rows) {
+                if (row.id && ids.get(JSON.stringify([row.date,row.id]))>1) row.excluded='Duplicate route ID';
+                else if (row.source==='Estimated · ETA' && (!row.driver || namedDays.get(JSON.stringify([row.date,hosNormalize(row.driver)]))>1 || driverDays.get(JSON.stringify([row.date,row.rosterId]))>1))
+                    row.excluded='Shared or unknown estimate start';
+            }
+            return rows.sort((a,b)=>b.date.localeCompare(a.date)||a.driver.localeCompare(b.driver)||a.routeNumber.localeCompare(b.routeNumber,undefined,{numeric:true}));
+        };
         const hosFilterRows = (rows,filters) => rows.filter(row => row.date>=filters.from && row.date<=filters.to
             && (!hosNormalize(filters.driver) || hosNormalize(row.driver).includes(hosNormalize(filters.driver)))
             && (!hosNormalize(filters.route) || hosNormalize(row.routeNumber+' '+row.routeName).includes(hosNormalize(filters.route)))
             && (!filters.contractor || row.contractor===filters.contractor));
         const hosSummarize = rows => {
-            // Every route retains its own hours; totals add the routes currently displayed.
-            const daily = new Map();
+            const daily=new Map(), summary={recorded:null,estimated:null,excluded:0,missing:0};
             for (const row of rows) {
-                if (!row.driver) continue;
-                const key=row.date+'|'+hosNormalize(row.driver),previous=daily.get(key);
-                if (!previous) daily.set(key,{date:row.date,driver:row.driver,minutes:row.minutes,incomplete:row.minutes==null});
-                else { previous.incomplete ||= row.minutes==null; if(row.minutes!=null) previous.minutes=(previous.minutes??0)+row.minutes; }
+                if (row.minutes==null) { summary.missing++; continue; }
+                if (row.excluded) { summary.excluded++; continue; }
+                const field=row.recorded?'recorded':'estimated';
+                summary[field]=(summary[field]??0)+row.minutes;
+                if (!row.rosterId) continue;
+                const key=JSON.stringify([row.date,row.rosterId]);
+                const day=daily.get(key) || {date:row.date,driver:row.driver,rosterId:row.rosterId,recorded:null,estimated:null};
+                day[field]=(day[field]??0)+row.minutes;
+                daily.set(key,day);
             }
-            const days=[...daily.values()].sort((a,b)=>a.driver.localeCompare(b.driver)||a.date.localeCompare(b.date));
-            return {days,totalMinutes:rows.reduce((sum,row)=>sum+(row.minutes??0),0),drivers:new Set(rows.map(row=>hosNormalize(row.driver)).filter(Boolean)).size,missingEta:rows.filter(row=>row.status==='Missing ETA').length,checkEta:rows.filter(row=>row.status==='Check ETA').length,missingDriver:rows.filter(row=>!row.driver).length,calculated:rows.filter(row=>row.minutes!=null).length};
+            return {...summary,days:[...daily.values()].sort((a,b)=>a.driver.localeCompare(b.driver)||a.date.localeCompare(b.date))};
         };
         const hosEscapeXml = value => String(value ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[char]));
         const hosZip = files => {
@@ -17874,18 +18090,25 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
             const summary=hosSummarize(rows),x=hosEscapeXml;
             const cell=(column,row,value,style=0)=>value==null?'':typeof value==='number'?`<c r="${column}${row}" s="${style}"><v>${value}</v></c>`:`<c r="${column}${row}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${x(value)}</t></is></c>`;
             const textRow=(row,text,style=0)=>`<row r="${row}">${cell('A',row,text,style)}</row>`;
-            let sheet=textRow(1,'Hours of Service (HOS)',1)+textRow(2,'Estimated from 5:30 AM to the saved route ETA · '+locationClockLabel()+' time · Regular routes only')
+            let sheet=textRow(1,'Operational route hours (HOS)',1)+textRow(2,'Recorded route time and estimates · '+locationClockLabel()+' time')
                 +textRow(3,`Dates: ${filters.from} to ${filters.to} | Driver: ${filters.driver||'All'} | Route: ${filters.route||'All'} | Contractor: ${filters.contractor||'All'}`)
-                +textRow(4,'Each route is calculated separately. Totals add the filtered route hours. Missing / invalid ETAs are excluded.');
-            const headers=['Date','Route Number','Driver','Contractor','Start','ETA','Estimated Hours','Decimal Hours','Status'];
+                +textRow(4,'ETA estimates use 5:30 AM. Duplicate routes and shared ETA starts are excluded from totals.');
+            const headers=['Date','Route number','Driver','Contractor','Start','End / ETA','Route hours','Decimal hours','Source / totals'];
+            const time=(column,n,minutes,style)=>cell(column,n,minutes==null?null:minutes/1440,style);
             sheet+=`<row r="6">${headers.map((label,index)=>cell(String.fromCharCode(65+index),6,label,1)).join('')}</row>`;
-            rows.forEach((row,index)=>{const n=index+7;sheet+=`<row r="${n}">${[cell('A',n,row.date),cell('B',n,row.routeNumber),cell('C',n,row.driver||'Missing driver'),cell('D',n,row.contractor),cell('E',n,330/1440,2),cell('F',n,row.etaMinutes==null?row.etaText:row.etaMinutes/1440,row.etaMinutes==null?0:2),cell('G',n,row.minutes==null?null:row.minutes/1440,3),cell('H',n,row.minutes==null?null:row.minutes/60,4),cell('I',n,row.status)].join('')}</row>`;});
+            rows.forEach((row,index)=>{
+                const n=index+7, source=row.source+(row.excluded?' · Excluded: '+row.excluded:'');
+                sheet+=`<row r="${n}">${[cell('A',n,row.date),cell('B',n,row.routeNumber),cell('C',n,row.driver||'Missing driver'),cell('D',n,row.contractor),
+                    time('E',n,row.startMinutes,2),time('F',n,row.endMinutes,2),time('G',n,row.minutes,3),cell('H',n,row.minutes==null?null:row.minutes/60,4),cell('I',n,source)].join('')}</row>`;
+            });
             const totalRow=rows.length+9;
-            sheet+=`<row r="${totalRow}">${cell('A',totalRow,'Estimated route total',1)}${cell('G',totalRow,summary.totalMinutes/1440,3)}${cell('H',totalRow,summary.totalMinutes/60,4)}</row>`;
-            sheet+=textRow(totalRow+1,`${summary.missingEta} missing ETA · ${summary.checkEta} check ETA · ${summary.missingDriver} missing driver. No breaks deducted.`);
-            sheet+=textRow(totalRow+3,'Daily driver totals',1);
-            sheet+=`<row r="${totalRow+4}">${['Date','Driver','Estimated Hours','Status'].map((label,index)=>cell(String.fromCharCode(65+index),totalRow+4,label,1)).join('')}</row>`;
-            summary.days.forEach((day,index)=>{const n=totalRow+5+index;sheet+=`<row r="${n}">${cell('A',n,day.date)}${cell('B',n,day.driver)}${cell('C',n,day.minutes==null?null:day.minutes/1440,3)}${cell('D',n,day.incomplete?'Incomplete — check route ETA':'Calculated')}</row>`;});
+            for (const [i,field] of ['recorded','estimated'].entries()) {
+                const n=totalRow+i;
+                sheet+=`<row r="${n}">${cell('A',n,field==='recorded'?'Recorded route total':'Estimated route total',1)}${time('G',n,summary[field],3)}${cell('H',n,summary[field]==null?null:summary[field]/60,4)}</row>`;
+            }
+            sheet+=textRow(totalRow+3,'Daily totals for identified drivers',1);
+            sheet+=`<row r="${totalRow+4}">${['Date','Driver','Roster ID','Recorded hours','Estimated hours'].map((label,index)=>cell(String.fromCharCode(65+index),totalRow+4,label,1)).join('')}</row>`;
+            summary.days.forEach((day,index)=>{const n=totalRow+5+index;sheet+=`<row r="${n}">${cell('A',n,day.date)}${cell('B',n,day.driver)}${cell('C',n,day.rosterId)}${time('D',n,day.recorded,3)}${time('E',n,day.estimated,3)}</row>`;});
             const xml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
             return hosZip({
                 '[Content_Types].xml':xml+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
@@ -17893,13 +18116,13 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
                 'xl/workbook.xml':xml+'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="HOS" sheetId="1" r:id="rId1"/></sheets></workbook>',
                 'xl/_rels/workbook.xml.rels':xml+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',
                 'xl/styles.xml':xml+'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="3"><numFmt numFmtId="164" formatCode="h:mm AM/PM"/><numFmt numFmtId="165" formatCode="[h]:mm"/><numFmt numFmtId="166" formatCode="0.00"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF334155"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFill="1" applyFont="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
-                'xl/worksheets/sheet1.xml':xml+`<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="6" topLeftCell="A7" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="15" customWidth="1"/><col min="2" max="2" width="20" customWidth="1"/><col min="3" max="4" width="27" customWidth="1"/><col min="5" max="6" width="14" customWidth="1"/><col min="7" max="8" width="19" customWidth="1"/><col min="9" max="9" width="20" customWidth="1"/></cols><sheetData>${sheet}</sheetData>${rows.length?`<autoFilter ref="A6:I${rows.length+6}"/>`:''}<mergeCells count="4">${[1,2,3,4].map(row=>`<mergeCell ref="A${row}:I${row}"/>`).join('')}</mergeCells></worksheet>`
+                'xl/worksheets/sheet1.xml':xml+`<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="6" topLeftCell="A7" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="15" customWidth="1"/><col min="2" max="2" width="20" customWidth="1"/><col min="3" max="4" width="27" customWidth="1"/><col min="5" max="6" width="14" customWidth="1"/><col min="7" max="8" width="19" customWidth="1"/><col min="9" max="9" width="48" customWidth="1"/></cols><sheetData>${sheet}</sheetData>${rows.length?`<autoFilter ref="A6:I${rows.length+6}"/>`:''}<mergeCells count="4">${[1,2,3,4].map(row=>`<mergeCell ref="A${row}:I${row}"/>`).join('')}</mergeCells></worksheet>`
             });
         };
-        const HoursOfServicePanel = ({records,loaded,today}) => {
+        const HoursOfServicePanel = ({records,loaded,today,site,lists}) => {
             const [filters,setFilters]=React.useState(()=>({...hosWeek(today),driver:'',route:'',contractor:''}));
             const [exportError,setExportError]=React.useState('');
-            const allRows=React.useMemo(()=>hosBuildRows(records),[records]);
+            const allRows=React.useMemo(()=>hosBuildRows(records,site,lists),[records,site,lists]);
             const valid=Boolean(hosDateKey(filters.from)&&hosDateKey(filters.to)&&filters.from<=filters.to);
             const rows=React.useMemo(()=>valid?hosFilterRows(allRows,filters):[],[allRows,filters,valid]);
             const summary=React.useMemo(()=>hosSummarize(rows),[rows]);
@@ -17918,7 +18141,7 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
             return <section aria-label="Hours of Service (HOS)" className="space-y-5">
                 <div className="bg-slate-800 border border-slate-700 rounded-2xl p-5 md:p-6">
                     <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
-                        <div><h3 className="text-lg font-semibold text-white">Hours of Service <span className="text-indigo-300">(HOS)</span></h3><p className="text-xs text-slate-400 mt-1.5 leading-relaxed">Estimated hours · 5:30 AM to the saved route ETA · {locationClockLabel()} time · Regular routes only</p></div>
+                        <div><h3 className="text-lg font-semibold text-white">Hours of Service <span className="text-indigo-300">(HOS)</span></h3><p className="text-xs text-slate-400 mt-1.5 leading-relaxed">Operational route hours · {locationClockLabel()} time</p></div>
                         <button type="button" onClick={exportReport} disabled={!valid||!rows.length} className="dashboard-data-export inline-flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-300 cursor-pointer"><Download className="h-4 w-4 shrink-0" /> Export Excel</button>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
@@ -17933,13 +18156,13 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
                     {exportError&&<p role="alert" className="mt-3 text-sm text-rose-300">{exportError}</p>}
                 </div>
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3" aria-label="HOS summary">
-                    {[['Estimated route hours',hosDuration(summary.totalMinutes),'text-indigo-300'],['Drivers',summary.drivers,'text-white'],['Regular routes',rows.length,'text-white'],['Missing ETA',summary.missingEta,summary.missingEta?'text-amber-300':'text-slate-300']].map(([label,value,color])=><div key={label} className="bg-slate-800 border border-slate-700 rounded-xl p-4"><div className="text-xs font-medium text-slate-400">{label}</div><div className={`text-xl font-semibold tabular-nums mt-2 ${color}`}>{value}</div></div>)}
+                    {[['Recorded hours',hosDuration(summary.recorded),'text-indigo-300'],['Estimated hours',hosDuration(summary.estimated),'text-white'],['Routes',rows.length,'text-white'],['Hours unavailable',summary.missing,'text-slate-300']].map(([label,value,color])=><div key={label} className="bg-slate-800 border border-slate-700 rounded-xl p-4"><div className="text-xs font-medium text-slate-400">{label}</div><div className={`text-xl font-semibold tabular-nums mt-2 ${color}`}>{value}</div></div>)}
                 </div>
                 <div className="bg-slate-800 rounded-2xl border border-slate-700 overflow-hidden">
-                    <div className="px-5 py-3 border-b border-slate-700 text-xs text-slate-400 flex flex-wrap justify-between gap-2"><span>{valid?`${hosDisplayDate(filters.from)} – ${hosDisplayDate(filters.to)}`:'Choose dates'}</span><span>{summary.calculated} of {rows.length} routes calculated</span></div>
-                    <div className="overflow-x-auto"><table className="w-full text-left text-sm min-w-[900px]" aria-label="HOS route report"><thead className="bg-slate-900/60 text-xs text-slate-400"><tr>{['Date','Route number','Driver','Contractor','Start','ETA','Estimated hours','Status'].map(label=><th key={label} className="px-4 py-3 font-medium whitespace-nowrap">{label}</th>)}</tr></thead><tbody className="divide-y divide-slate-700/50">{rows.map(row=><tr key={row.key} className="hover:bg-slate-700/20"><td className="px-4 py-3 text-slate-400 whitespace-nowrap">{hosDisplayDate(row.date)}</td><td className="px-4 py-3 font-semibold text-indigo-300 whitespace-nowrap">{row.routeNumber||'—'}</td><td className="px-4 py-3 text-slate-200">{row.driver||<span className="text-amber-300">Missing driver</span>}</td><td className="px-4 py-3 text-slate-400">{row.contractor||'—'}</td><td className="px-4 py-3 text-slate-400 whitespace-nowrap">5:30 AM</td><td className="px-4 py-3 text-slate-300 whitespace-nowrap">{row.etaMinutes==null?(row.etaText||'—'):hosClock(row.etaMinutes)}</td><td className="px-4 py-3 font-semibold tabular-nums text-slate-100 whitespace-nowrap">{hosDuration(row.minutes)}</td><td className="px-4 py-3 whitespace-nowrap"><span className={`text-xs font-medium ${row.status==='Calculated'?'text-emerald-400':'text-amber-300'}`}>{row.status}</span></td></tr>)}{!rows.length&&<tr><td colSpan={8} className="px-5 py-12 text-center text-sm text-slate-400">{!valid?'Choose a valid date range.':!loaded?'Loading saved routes…':allRows.length?'No regular routes match these dates and filters.':'No saved regular routes are available yet.'}</td></tr>}</tbody></table></div>
+                    <div className="px-5 py-3 border-b border-slate-700 text-xs text-slate-400 flex flex-wrap justify-between gap-2"><span>{valid?`${hosDisplayDate(filters.from)} – ${hosDisplayDate(filters.to)}`:'Choose dates'}</span><span>{summary.excluded} excluded from totals</span></div>
+                    <div className="overflow-x-auto"><table className="w-full text-left text-sm min-w-[900px]" aria-label="HOS route report"><thead className="bg-slate-900/60 text-xs text-slate-400"><tr>{['Date','Route number','Driver','Contractor','Start','End / ETA','Route hours','Source'].map(label=><th key={label} className="px-4 py-3 font-medium whitespace-nowrap">{label}</th>)}</tr></thead><tbody className="divide-y divide-slate-700/50">{rows.map(row=><tr key={row.key} className="hover:bg-slate-700/20"><td className="px-4 py-3 text-slate-400 whitespace-nowrap">{hosDisplayDate(row.date)}</td><td className="px-4 py-3 font-semibold text-indigo-300 whitespace-nowrap">{row.routeNumber||'—'}</td><td className="px-4 py-3 text-slate-200">{row.driver||<span className="text-amber-300">Missing driver</span>}</td><td className="px-4 py-3 text-slate-400">{row.contractor||'—'}</td><td className="px-4 py-3 text-slate-400 whitespace-nowrap">{hosClock(row.startMinutes)}</td><td className="px-4 py-3 text-slate-300 whitespace-nowrap">{hosClock(row.endMinutes)}</td><td className="px-4 py-3 font-semibold tabular-nums text-slate-100 whitespace-nowrap">{hosDuration(row.minutes)}</td><td className="px-4 py-3 whitespace-nowrap"><span className={`text-xs font-medium ${row.recorded?'text-emerald-400':'text-amber-300'}`}>{row.source}{row.excluded && <small className="block">Excluded · {row.excluded}</small>}</span></td></tr>)}{!rows.length&&<tr><td colSpan={8} className="px-5 py-12 text-center text-sm text-slate-400">{!valid?'Choose a valid date range.':!loaded?'Loading saved routes…':allRows.length?'No routes match these dates and filters.':'No saved routes are available yet.'}</td></tr>}</tbody></table></div>
                 </div>
-                <p className="text-xs text-slate-400 leading-relaxed px-1">Each route is calculated separately. Totals add the route hours shown. Missing or invalid ETAs are excluded; totals remain incomplete until those ETAs are entered. No breaks are deducted.{summary.checkEta>0&&<span className="text-amber-300"> {summary.checkEta} route(s) need an ETA check; an ETA earlier than 5:30 AM cannot be calculated.</span>}{summary.missingDriver>0&&<span className="text-amber-300"> {summary.missingDriver} route(s) need a driver name for driver filtering.</span>}</p>
+                <p className="text-xs text-slate-400 leading-relaxed px-1">Recorded hours use the driver’s Start and arrival or a dispatch entry. Estimates use the planned duration when available, otherwise the saved ETA from 5:30 AM. Totals exclude duplicate routes and ETA estimates with a shared or unknown start.</p>
             </section>;
         };
 
@@ -19560,6 +19783,140 @@ const WeeklyBillingFinalReconciliation = ({draft,sourceReport,restoreSource,expo
                 </div>}
             </div>;
         };
+        const canEditWarehouseAddress = (context, account, site) => {
+            const user = auth.currentUser;
+            const routeSite = new URLSearchParams(window.location.search).get('location');
+            if (!user?.uid || user.uid !== account?.uid || user.uid !== context?.uid || user.uid.startsWith('drv_')
+                || (routeSite === null ? ACTIVE_LOCATION !== 'austin' : routeSite !== ACTIVE_LOCATION)
+                || !context.registry.enabled || !validLocationKey(site) || !Object.hasOwn(context.registry.names, site)
+                || !context.allowed.includes(site) || locationIsArchived(context.registry, site)) return false;
+            return isOwnerAccount(user) || (site === ACTIVE_LOCATION && hasSiteAdmin(context, site) && isActiveLocationAdmin(user));
+        };
+        const validWarehouseStreet = address => {
+            if (typeof address !== 'string' || address.length > 240 || /[\p{Cc}\p{Cf}<>]|https?:\/\/|www\.|\bP\.?\s*O\.?\s+Box\b/iu.test(address)) return false;
+            const street = address.split(',')[0].trim();
+            return /^\d+[a-z]?(?:[-/]\d+[a-z]?)?\s+[^,]*\p{L}/iu.test(street)
+                || /^(?:calle|avenida|camino|carretera|rue|via)\s+.*\p{L}.*\s+#?\d+[a-z]?$/iu.test(street);
+        };
+        const validWarehousePin = (latitude, longitude) => Number.isFinite(latitude) && Math.abs(latitude) <= 90
+            && Number.isFinite(longitude) && Math.abs(longitude) <= 180;
+        const warehouseEntranceRequest = async (action, payload, current) => {
+            const sdk = await loadDashboardFunctions();
+            if (!current()) throw new Error('Reopen this warehouse in Settings.');
+            const {data} = await sdk.httpsCallable(sdk.getFunctions(app, 'us-central1'), action)(payload);
+            if (data?.site !== payload.site) throw new Error('The response did not match the selected warehouse. Try again.');
+            const pin = data.location;
+            if (action === 'warehouseGetCheckInLocation' && pin === null) return null;
+            if (pin?.radiusMeters !== 25 || !validWarehouseStreet(pin.address) || !validWarehousePin(pin.latitude, pin.longitude))
+                throw new Error('The warehouse entrance could not be confirmed. Try again.');
+            return pin;
+        };
+        const WarehouseAddressSettings = ({context, account, site}) => {
+            const authorized = () => canEditWarehouseAddress(context, account, site);
+            if (!authorized()) return null;
+            return <WarehouseEntranceEditor key={JSON.stringify([account.uid, site])} site={site} name={context.registry.names[site]} authorized={authorized}/>;
+        };
+        const WarehouseEntranceEditor = ({site, name, authorized}) => {
+            const sequence = useRef(0), mounted = useRef(false), writing = useRef(false);
+            const [attempt, setAttempt] = useState(0), [draft, setDraft] = useState(null);
+            const [confirmed, setConfirmed] = useState(false), [phase, setPhase] = useState('loading');
+            const [message, setMessage] = useState(''), [error, setError] = useState('');
+            const current = id => mounted.current && sequence.current === id && authorized();
+            const display = pin => setDraft({address:pin?.address ?? '', latitude:String(pin?.latitude ?? ''), longitude:String(pin?.longitude ?? '')});
+            useLayoutEffect(() => {
+                mounted.current = true;
+                const id = ++sequence.current;
+                setPhase('loading'); setError('');
+                warehouseEntranceRequest('warehouseGetCheckInLocation', {site}, () => current(id)).then(pin => {
+                    if (!current(id)) return;
+                    display(pin === null && site === 'austin' ? {address:'19024 N Heatherwilde Blvd, Pflugerville, TX 78660'} : pin);
+                    setConfirmed(false); setPhase('ready');
+                    setMessage(pin ? '' : 'No driver entrance has been saved for ' + name + '.');
+                }).catch(problem => {
+                    if (current(id)) { setDraft(null); setPhase('error'); setError(problem.message || 'Could not load the warehouse entrance.'); }
+                });
+                return () => { mounted.current = false; ++sequence.current; };
+            }, [attempt]);
+
+            const edit = (key, value) => {
+                if (!authorized() || writing.current) return;
+                ++sequence.current;
+                setDraft(previous => ({...previous, [key]:value}));
+                setPhase('ready'); setConfirmed(false); setMessage(''); setError('');
+            };
+            const locate = () => {
+                if (!authorized() || writing.current || !draft || phase === 'locating') return;
+                if (!navigator.geolocation) { setError('Device location is unavailable. Enter the entrance coordinates manually.'); return; }
+                if (!window.confirm('Use this device’s location once to fill the driver entrance pin for ' + name + '? Stand at the entrance. You can review the coordinates before saving.')) return;
+                const id = ++sequence.current;
+                setPhase('locating'); setConfirmed(false); setMessage(''); setError('');
+                const failed = () => {
+                    if (current(id)) { setPhase('ready'); setError('Could not get your location. Enter the coordinates manually or try again at the entrance.'); }
+                };
+                try {
+                    navigator.geolocation.getCurrentPosition(({coords}) => {
+                        if (!current(id)) return;
+                        if (!validWarehousePin(coords.latitude, coords.longitude)) { failed(); return; }
+                        if (!Number.isFinite(coords.accuracy) || coords.accuracy <= 0 || coords.accuracy > 15) {
+                            setPhase('ready');
+                            setError('Device location needs a reported accuracy of 15 m or better. Try again at the entrance or enter the coordinates manually.');
+                            return;
+                        }
+                        setDraft(previous => ({...previous, latitude:String(coords.latitude), longitude:String(coords.longitude)}));
+                        setPhase('ready');
+                        setMessage('Review the entrance pin before saving. Estimated device accuracy is ' + Math.ceil(coords.accuracy) + ' m.');
+                    }, failed, {enableHighAccuracy:true, maximumAge:0, timeout:15000});
+                } catch { failed(); }
+            };
+            const address = (draft?.address || '').trim().normalize('NFC');
+            const latitude = draft?.latitude.trim() ? Number(draft.latitude) : NaN;
+            const longitude = draft?.longitude.trim() ? Number(draft.longitude) : NaN;
+            const complete = validWarehouseStreet(address) && validWarehousePin(latitude, longitude);
+            const save = async () => {
+                if (writing.current || !authorized() || phase !== 'ready' || !complete || !confirmed) return;
+                const id = ++sequence.current;
+                writing.current = true; setPhase('saving'); setError(''); setMessage('');
+                try {
+                    const pin = await warehouseEntranceRequest('warehouseSaveCheckInLocation', {site, address, latitude, longitude}, () => current(id));
+                    if (current(id)) { display(pin); setConfirmed(false); setPhase('ready'); setMessage('Warehouse address and entrance saved for ' + name + '.'); }
+                } catch (problem) {
+                    if (!current(id)) return;
+                    const denied = ['functions/permission-denied','functions/unauthenticated'].includes(problem.code);
+                    if (denied) { setDraft(null); setConfirmed(false); }
+                    setPhase(denied ? 'error' : 'ready'); setError(problem.message || 'Could not save the warehouse entrance.');
+                } finally { writing.current = false; }
+            };
+            const fieldClass = 'mt-1 block w-full min-w-0 rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm text-slate-100';
+            const secondaryClass = 'rounded-lg border border-slate-600 px-3 py-2 text-sm text-slate-100 disabled:opacity-50';
+            return <section aria-label="Warehouse address" className="space-y-3 rounded-xl border border-slate-700 bg-slate-900 p-4 text-slate-100">
+                <h3 className="font-bold">Warehouse address · {name}</h3>
+                <p className="text-sm text-slate-300">Drivers must check in within 25 m of the driver entrance. Place the pin at the door or gate drivers use.</p>
+                {phase === 'loading' && <p role="status">Loading warehouse entrance…</p>}
+                {draft && <fieldset disabled={phase === 'saving'} className="min-w-0 space-y-3">
+                    <label className="block text-sm">Street address<input className={fieldClass} type="text" maxLength={240} placeholder="Street number and street name" value={draft.address} onChange={event => edit('address', event.target.value)}/></label>
+                    {address && !validWarehouseStreet(address) && <p className="text-sm text-amber-200">Enter a street number and street name, including the city when available.</p>}
+                    <div className="flex flex-wrap gap-2">
+                        <button type="button" className={secondaryClass} disabled={!validWarehouseStreet(address)} onClick={() => {
+                            if (!authorized()) return;
+                            const url = new URL('https://www.google.com/maps/search/');
+                            url.searchParams.set('api', '1'); url.searchParams.set('query', address);
+                            window.open(url.href, '_blank', 'noopener,noreferrer');
+                        }}>View address in Google Maps</button>
+                        <button type="button" className={secondaryClass} disabled={phase === 'locating'} onClick={locate}>Use my location at the entrance</button>
+                    </div>
+                    {phase === 'locating' && <p role="status" className="text-sm">Getting your location… You can also enter coordinates below.</p>}
+                    <div className="grid gap-3 sm:grid-cols-2">
+                        {[['latitude','Latitude',90],['longitude','Longitude',180]].map(([key,label,limit]) =>
+                            <label key={key} className="block text-sm">{label}<input className={fieldClass} type="number" step="any" min={-limit} max={limit} value={draft[key]} onChange={event => edit(key, event.target.value)}/></label>)}
+                    </div>
+                    <label className="flex items-start gap-2 text-sm"><input className="mt-1" type="checkbox" checked={confirmed} disabled={!complete || phase !== 'ready'} onChange={event => setConfirmed(event.target.checked)}/>I confirm these coordinates mark the driver entrance for {name}.</label>
+                    <button type="button" className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={!complete || !confirmed || phase !== 'ready'} onClick={save}>{phase === 'saving' ? 'Saving…' : 'Save warehouse address'}</button>
+                </fieldset>}
+                {message && <p role="status" className="text-sm text-slate-300">{message}</p>}
+                {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
+                {phase === 'error' && <button type="button" className={secondaryClass} onClick={() => setAttempt(value => value + 1)}>Retry loading entrance</button>}
+            </section>;
+        };
         const LocationAdministration = ({context,account,accounts,onRegistryChange}) => {
             const [screen,setScreen] = useState('access');
             const [uid,setUid] = useState('');
@@ -19762,6 +20119,7 @@ const WeeklyBillingFinalReconciliation = ({draft,sourceReport,restoreSource,expo
                         </select></label>)}
                     </div>}
                     <button type="button" disabled={busy} onClick={saveSettings} className={buttonStyle}>{target==='new'?'Add location':'Save settings'}</button>
+                    {target !== 'new' && target !== 'all' && <WarehouseAddressSettings context={context} account={account} site={target}/>}
                     {target!=='austin' && target!=='all' && target!=='new' && (
                         <div className="space-y-3 border-t border-slate-700 pt-3">
                             {confirmDelete ? <>
@@ -19934,7 +20292,7 @@ function LeadershipAccessPage(){
             if (!account?.uid || account.uid.startsWith('drv_')) return false;
             if (['driverProvision','contractorProvision','driverDisable','contractorDisable'].includes(action)) return canManageLocationRecords(account);
             const profile=accessProfilesCache.get(account.uid);
-            if(action==='driverAcknowledgeArrival')
+            if(action==='driverAcknowledgeArrival' || action==='driverDismissEvent')
                 return profile?.enabled===true && (canManageLocationRecords(account) || driverEventRouteView(account.uid,profile));
             const section=['driverDispatchArrival','driverDispatchHours'].includes(action) ? 'routes' : action==='driverShareFeedback' ? ({customer:'metrics',coaching:'shiftNotes'})[kind] : '';
             return Boolean(section && (canManageLocationRecords(account) || (profile?.permissions?.[section]===true && accountCanAction(account,section,'edit',profile))));
@@ -19975,14 +20333,17 @@ function LeadershipAccessPage(){
             const driver=driverList.find(person=>String(person.id)===rosterId),company=companies.find(person=>String(person.id)===companyId);
             const companyPeople=company?uniquePortalRoster([...drivers,...helpers]).filter(person=>String(person.contractorId)===companyId):[];
             const eligible=companyPeople.filter(person=>drivers.includes(person));
+            const ownerRole=company?.ownerContactRole ?? 'drivers';
+            const workingOwner=company && company.ownerContactSeparate!==true && ['drivers','helpers'].includes(ownerRole)
+                ? companyPeople.find(p=>String(p.id)===String(company.ownerDriverId) && (ownerRole==='helpers'?helpers:drivers).includes(p)) : null;
             const scoped=eligible.filter(person=>mode==='all' || selected.includes(String(person.id)));
             const scopedHelpers=mode==='all'?companyPeople.filter(person=>helpers.includes(person)):[];
             const address=email.trim(),subject=contractor?company:driver;
             const target=contractor?{site,contractorId:companyId}:{site,rosterId};
             const payload=revoking?target:contractor?{...target,email:address,mode,driverIds:mode==='all'?[]:scoped.map(p=>String(p.id))}:{...target,email:address};
-            const reviewKey=JSON.stringify([operation,role,payload,subject?.name,...(revoking?[]:[...scoped,...scopedHelpers].map(p=>[p.id,p.name]))]);
+            const reviewKey=JSON.stringify([operation,role,payload,subject?.name,workingOwner && [ownerRole,workingOwner.id,workingOwner.name],...(revoking?[]:[...scoped,...scopedHelpers].map(p=>[p.id,p.name]))]);
             const valid=site===ACTIVE_LOCATION && ['driver','contractor'].includes(role) && (revoking?portalSegment(contractor?companyId:rosterId):
-                subject && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address) && (!contractor || mode==='all' || scoped.length>0));
+                subject && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address) && (!contractor || mode==='all' || scoped.length>0 || workingOwner));
             const submit=e=>{
                 e.preventDefault();
                 if(!valid || verified!==reviewKey)return;
@@ -20009,7 +20370,7 @@ function LeadershipAccessPage(){
                         {company && !revoking && <><label className="block text-xs">Driver access<select aria-label="Driver access" className={driverFieldClass} value={mode} onChange={e=>{setMode(e.target.value);setVerified('');}}>
                             <option value="selected">Selected company drivers</option><option value="all">Full company roster</option></select></label>
                             {mode==='selected' && eligible.map(person=><label key={person.id} className="block text-xs"><input type="checkbox" checked={selected.includes(String(person.id))} onChange={e=>{const id=String(person.id);setSelected(e.target.checked?[...selected,id]:selected.filter(v=>v!==id));setVerified('');}}/> {person.name} · {person.id}</label>)}
-                            <p className="text-xs" aria-label="Company and driver scope"><strong>{company.name}</strong> · {mode==='all'?'Full company roster, including future assignments':'Selected drivers'} · {scoped.length} driver(s){scoped.length>0 && ' · '+scoped.map(p=>p.name).join(', ')}{scopedHelpers.length>0 && ' · Helpers: '+scopedHelpers.map(p=>p.name).join(', ')}</p>
+                            <p className="text-xs" aria-label="Company and driver scope"><strong>{company.name}</strong> · {mode==='all'?'Full company roster, including future assignments':'Selected drivers'} · {scoped.length} driver(s){scoped.length>0 && ' · '+scoped.map(p=>p.name).join(', ')}{scopedHelpers.length>0 && ' · Helpers: '+scopedHelpers.map(p=>p.name).join(', ')}{workingOwner && ' · Working owner ('+(ownerRole==='helpers'?'helper':'driver')+'): '+workingOwner.name+' · '+workingOwner.id}</p>
                         </>}</>}
                     {revoking && role ? <label className="block text-xs">{contractor?'Company ID':'Roster ID'} to revoke<input required className={driverFieldClass} value={contractor?companyId:rosterId} onChange={e=>{(contractor?setCompanyId:setRosterId)(e.target.value.trim());setVerified('');action.reset();}}/>
                         <span>For a removed roster entry, enter its saved ID.</span></label> : !revoking && <label className="block text-xs">Pilot email<input required type="email" maxLength={254} autoComplete="off" className={driverFieldClass} value={email} onChange={e=>{setEmail(e.target.value);setVerified('');action.reset();}}/></label>}
@@ -20031,12 +20392,12 @@ function LeadershipAccessPage(){
         const driverEventRows = (docs,site,kind,day) => {
             const rows=new Map();
             for(const doc of docs){
-                const {site:eventSite,kind:eventKind,state,date,driverName,rosterId,routeId,routeNumber,timestamp,eta,arrivedAt,returnsCount,hasTrash}=doc.data();
+                const {site:eventSite,kind:eventKind,state,date,driverName,rosterId,routeId,routeNumber,timestamp,eta,arrivedAt,dismissedAt,returnsCount,hasTrash}=doc.data();
                 if(site!==eventSite || kind!==eventKind || !portalSegment(doc.id) || !portalSegment(routeId) || !portalSegment(rosterId) ||
                     typeof driverName!=='string' || !driverName.trim() || typeof routeNumber!=='string' || !routeNumber.trim() ||
                     !/^\d{4}-\d\d-\d\d$/.test(date) || !driverEventInstant(timestamp))continue;
                 if(kind==='eta' ? day!==date || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(eta) : state!=='pending' || !driverEventInstant(arrivedAt))continue;
-                rows.set(doc.id,{id:doc.id,site,kind,date,driverName,rosterId,routeId,routeNumber,timestamp,eta,arrivedAt,
+                rows.set(doc.id,{id:doc.id,site,kind,date,driverName,rosterId,routeId,routeNumber,timestamp,eta,arrivedAt,dismissed:driverEventInstant(dismissedAt),
                     ...(kind==='eta' && Number.isSafeInteger(returnsCount) && returnsCount>=0 ? {returnsCount,
                         ...(returnsCount===0 && typeof hasTrash==='boolean'?{hasTrash}:{})} : {})});
             }
@@ -20049,13 +20410,11 @@ function LeadershipAccessPage(){
         function useDriverEventFeed(uid,site,kind,day=''){
             const scope=useMemo(()=>({uid,site,kind,day}),[uid,site,kind,day]);
             const [result,setResult]=useState(null),[attempt,setAttempt]=useState(0);
-            const key=JSON.stringify(['driver-popups',site,uid,kind]);
-            const readDismissed=()=>{try{const ids=JSON.parse(localStorage.getItem(key));return Array.isArray(ids)?ids:[];}catch{return [];}};
             useLayoutEffect(()=>{
                 if(!uid || uid!==auth.currentUser?.uid)return;
                 let live=true;
                 const current=()=>live && uid===auth.currentUser?.uid;
-                setResult({scope,rows:[],dismissed:readDismissed(),confirmed:[],error:false});
+                setResult({scope,rows:[],confirmed:[],error:false});
                 const ref=collection(db,'artifacts',workspaceKey(site),'public','data','driverArrivalEvents');
                 const filter=kind==='arrival'?where('state','==','pending'):where('date','==',day);
                 const q=query(ref,where('site','==',site),where('kind','==',kind),filter);
@@ -20066,45 +20425,40 @@ function LeadershipAccessPage(){
                     const ids=new Set(rows.map(row=>row.id));
                     setResult(old=>old?.scope===scope?{...old,rows,error:false,confirmed:verified?old.confirmed.filter(id=>ids.has(id)):old.confirmed}:old);
                 },()=>{if(current())setResult(old=>old?.scope===scope?{...old,rows:[],error:true}:old);});
-                const sync=event=>{if(current() && event.key===key){const dismissed=readDismissed();setResult(old=>old?.scope===scope?{...old,dismissed}:old);}};
-                window.addEventListener('storage',sync);
-                return ()=>{live=false;stop();window.removeEventListener('storage',sync);};
+                return ()=>{live=false;stop();};
             },[scope,attempt]);
             const ready=Boolean(uid && auth.currentUser?.uid===uid && result?.scope===scope);
             const rows=ready?result.rows.filter(row=>!result.confirmed.includes(row.id)):[];
-            const dismiss=id=>{
-                if(!rows.some(row=>row.id===id))return;
-                const hidden=new Set([...readDismissed(),...result.dismissed,id]);
-                const dismissed=rows.map(row=>row.id).filter(key=>hidden.has(key));
-                try{localStorage.setItem(key,JSON.stringify(dismissed));}catch{}
-                setResult(old=>old?.scope===scope?{...old,dismissed}:old);
-            };
             const resolve=id=>setResult(old=>old?.scope===scope?{...old,confirmed:[...new Set([...old.confirmed,id])]}:old);
-            return {rows,undismissed:rows.filter(row=>!result.dismissed.includes(row.id)),dismiss,resolve,error:ready && result.error,retry:()=>setAttempt(n=>n+1)};
+            return {rows,undismissed:rows.filter(row=>!row.dismissed),resolve,error:ready && result.error,retry:()=>setAttempt(n=>n+1)};
         }
-        function useDriverArrivalAcknowledgement(uid,site,allowed,resolve){
-            const session=useMemo(()=>({active:false,inFlight:new Set()}),[uid,site,allowed]);
+        function useDriverEventActions(uid,site,allowed,resolve){
+            const session=useMemo(()=>({active:false,inFlight:new Map()}),[uid,site,allowed]);
             const [feedback,setFeedback]=useState(null);
             useLayoutEffect(()=>{session.active=true;return ()=>{session.active=false;};},[session]);
-            const acknowledge=async event=>{
+            const run=async (event,action)=>{
+                const acknowledging=action==='driverAcknowledgeArrival';
                 const current=()=>session.active && allowed && uid===auth.currentUser?.uid;
-                if(!current() || event.site!==site || event.kind!=='arrival' || session.inFlight.has(event.id))return;
-                session.inFlight.add(event.id);
+                if(!current() || event.site!==site || (acknowledging && event.kind!=='arrival') || session.inFlight.has(event.id))return;
+                session.inFlight.set(event.id,action);
                 const update=error=>setFeedback(old=>({session,errors:{...(old?.session===session?old.errors:{}),[event.id]:error}}));
                 update('');
                 try{
-                    const reply=await driverStaffCall('driverAcknowledgeArrival',{site,date:event.date,routeId:event.routeId,eventId:event.id},uid,current);
+                    const reply=await driverStaffCall(action,{site,date:event.date,routeId:event.routeId,eventId:event.id},uid,current);
                     if(!current())return;
-                    if(!(reply?.acknowledged===true && driverEventInstant(reply.arrivedAt)) && !(reply?.acknowledged===false && reply.obsolete===true))
+                    if(!acknowledging){
+                        if(reply?.dismissed!==true)throw new Error('Could not confirm dismissal. Try again.');
+                    }else if(!(reply?.acknowledged===true && driverEventInstant(reply.arrivedAt)) && !(reply?.acknowledged===false && reply.obsolete===true)){
                         throw new Error('Arrival acknowledgement could not be confirmed. Try again.');
-                    resolve(event.id);
-                }catch(error){if(current())update(error?.message || 'Could not acknowledge this arrival. Try again.');}
-                finally{session.inFlight.delete(event.id);}
+                    }else{resolve(event.id);}
+                    return true;
+                }catch(error){if(current())update(error?.message || 'Could not save this action. Try again.');}
+                finally{session.inFlight.delete(event.id);if(current())setFeedback(old=>old && {...old});}
             };
-            return {acknowledge,pending:session.inFlight,errors:feedback?.session===session?feedback.errors:{}};
+            return {run,pending:session.inFlight,errors:feedback?.session===session?feedback.errors:{}};
         }
         function DriverEventPopup({event,zone,canAcknowledge,fromBell,dismiss,ack}){
-            const arrival=event.kind==='arrival',busy=ack.pending.has(event.id),error=ack.errors[event.id];
+            const arrival=event.kind==='arrival',pending=ack.pending.get(event.id),busy=Boolean(pending),error=ack.errors[event.id];
             const panel=useRef(null);
             useLayoutEffect(()=>{
                 if(!fromBell)return;
@@ -20119,13 +20473,13 @@ function LeadershipAccessPage(){
                 <div id="driver-popup-details" role="status" className="driver-event-details">
                     <p><strong>{event.driverName}</strong> · {event.routeNumber}</p>
                     {!arrival && <p>ETA <strong>{formatTime(event.eta)}</strong> · {event.date} · {LOCATION_CLOCKS[zone].label}</p>}
-                    {!arrival && event.returnsCount!==undefined && <p>Returns: {event.returnsCount}{event.hasTrash!==undefined && (' · Trash: '+(event.hasTrash?'Yes':'No'))}</p>}
+                    {!arrival && event.returnsCount!==undefined && <p>Returns: {driverReturnLabel(event.returnsCount,event.hasTrash)}{event.returnsCount===0 && event.hasTrash===false && ' · Trash: No'}</p>}
                     <p className="driver-event-time">{arrival?'Arrived':'Reported'} <time dateTime={reported}>{new Date(reported).toLocaleString('en-US',{timeZone:zone,month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'})}</time></p>
                 </div>
                 {error && <p role="alert" className="driver-event-error">{error}</p>}
-                <div className="flex gap-2">
-                    {arrival && canAcknowledge && <button type="button" aria-busy={busy} disabled={busy} onClick={()=>ack.acknowledge(event)} className="driver-event-action">{busy?'Acknowledging…':error?'Retry acknowledgement':'Acknowledge'}</button>}
-                    <button type="button" disabled={busy} onClick={dismiss} className={arrival && canAcknowledge?'':'driver-event-action'}>Dismiss</button>
+                <div className="driver-event-buttons">
+                    {arrival && canAcknowledge && <button type="button" aria-busy={pending==='driverAcknowledgeArrival'} disabled={busy} onClick={()=>ack.run(event,'driverAcknowledgeArrival')} className="driver-event-action">{pending==='driverAcknowledgeArrival'?'Acknowledging…':'Acknowledge'}</button>}
+                    <button type="button" disabled={busy} onClick={dismiss} className={arrival && canAcknowledge?'':'driver-event-action'}>{pending==='driverDismissEvent'?'Dismissing…':fromBell && event.dismissed?'Close':'Dismiss'}</button>
                 </div>
             </section>;
         }
@@ -20136,7 +20490,7 @@ function LeadershipAccessPage(){
             return Number.isSafeInteger(total) && total<=1440?total:null;
         };
         const DriverWorkedTime = ({account,site,date,zone,row,rosterId,ready,call=driverStaffCall}) => {
-            const saved=rosterId && row.driverHoursRosterId===rosterId && Number.isSafeInteger(row.driverWorkedMinutes) && row.driverWorkedMinutes>=0 && row.driverWorkedMinutes<=1440 ? row.driverWorkedMinutes:null;
+            const saved=recordedRouteHOS(row,site,date,rosterId)?.minutes ?? null;
             const [editing,setEditing]=useState(false),[hours,setHours]=useState(''),[minutes,setMinutes]=useState('');
             const permitted=driverPortalAllowed('driverDispatchHours',account);
             const enabled=permitted && ready && site===ACTIVE_LOCATION && portalSegment(row.id) && date<=new Date().toLocaleDateString('en-CA',{timeZone:zone});
@@ -20213,7 +20567,9 @@ function LeadershipAccessPage(){
         };
         const contractorMemberships = lists => JSON.stringify(['drivers','helpers'].flatMap(role=>(lists?.[role] || [])
             .filter(person=>person.contractorId!=null && person.contractorId!=='')
-            .map(person=>JSON.stringify([role,String(person.id),String(person.contractorId)]))).sort());
+            .map(person=>JSON.stringify([role,String(person.id),String(person.contractorId)])))
+            .concat((lists?.contractors || []).filter(c=>c.ownerDriverId!=null && c.ownerDriverId!=='' && c.ownerContactSeparate!==true)
+                .map(c=>JSON.stringify(['owner',String(c.id),c.ownerContactRole ?? 'drivers',String(c.ownerDriverId)]))).sort());
         const portalName = value => String(value || '').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
         const portalNamesMatch = (person,name) => Boolean(portalName(name)) && [person.name,...(person.nameAliases || [])].some(label=>portalName(label)===portalName(name));
         const portalRosterMatches = (lists,name) => [...(lists.drivers || []),...(lists.helpers || [])].filter(p=>portalNamesMatch(p,name));
@@ -20222,8 +20578,53 @@ function LeadershipAccessPage(){
             const matches=(lists.drivers || []).filter(p=>String(p.id)===String(row.driverRosterId));
             return matches.length===1 && portalRosterActive(matches[0]) && portalNamesMatch(matches[0],row.driver) ? matches[0] : null;
         };
+        const routeFilingFields = {contractor:['contractorId','contractorRosterId'],helper:['helperRosterId']};
+        const routeFilingPeople = (lists,field) => field==='contractor' ? lists.contractors || [] : [...(lists.helpers || []),...(lists.drivers || [])];
+        const routeFiledId = (row,field) => {
+            const ids=routeFilingFields[field].map(key=>row?.[key]).filter(v=>v!=null && v!=='').map(String);
+            return new Set(ids).size===1 ? ids[0] : '';
+        };
+        const bindRouteFilingChanges = (before,rows,lists,choice) => {
+            const prior=new Map((before || []).map(row=>[String(row.id),row]));
+            return rows.map(row=>{
+                const old=prior.get(String(row.id));
+                let next=row;
+                for(const [field,keys] of Object.entries(routeFilingFields)){
+                    const chosen=choice?.field===field && String(row.id)===String(choice.routeId);
+                    if(!chosen && (old?.[field]===row[field] || (!old && keys.some(k=>row[k]!=null))))continue;
+                    const people=routeFilingPeople(lists,field), active=uniquePortalRoster(people);
+                    const matches=chosen ? active.filter(p=>String(p.id)===choice.rosterId) :
+                        people.filter(p=>portalName(row[field]) && portalNamesMatch(p,row[field]));
+                    const person=matches.length===1 && active.includes(matches[0]) ? matches[0] : null;
+                    if(chosen && choice.rosterId && !person)throw new Error('Select a current '+field+' in the Route Table.');
+                    next={...next};
+                    for(const key of keys)delete next[key];
+                    if(person)next[keys[0]]=String(person.id);
+                    if(chosen){
+                        next[field]=person?.name || '';
+                        delete next[field+'AssignmentNeedsReview'];
+                    }
+                }
+                return next;
+            });
+        };
+        const reconcileRouteFiling = (before,local,remote,merged,saving) => {
+            if(!before || !local || !remote)return merged;
+            const next={...merged};
+            for(const [field,ids] of Object.entries(routeFilingFields)){
+                const keys=[field,...ids], same=(a,b)=>keys.every(k=>String(a[k] ?? '')===String(b[k] ?? ''));
+                const changed=!same(before,local);
+                const review=field+'AssignmentNeedsReview', conflict=changed && !same(before,remote) && !same(local,remote);
+                if(saving && (conflict || local[review]))
+                    throw new Error('The saved '+field+' changed. Reopen the Route Table and confirm the assignment.');
+                if(conflict || local[review])next[review]=true;
+                else delete next[review];
+                copyRouteDriverFields(next,changed?local:remote,keys);
+            }
+            return next;
+        };
         const sameRouteDriver = (a,b) => (a?.driver || '')===(b?.driver || '') && String(a?.driverRosterId ?? '')===String(b?.driverRosterId ?? '');
-        const routeDriverReportFields = ['driverEta','driverEtaNote','driverEtaRosterId','driverReturnsCount','driverHasTrash','driverArrivalRequestId','driverArrivalPreviousEta','driverArrivedAt','driverArrivalRosterId','driverWorkedMinutes','driverHoursRosterId'];
+        const routeDriverReportFields = ['driverEta','driverEtaNote','driverEtaRosterId','driverReturnsCount','driverHasTrash','driverArrivalRequestId','driverArrivalPreviousEta','driverArrivedAt','driverArrivalRosterId','driverWorkedMinutes','driverHoursRosterId','driverRouteWork'];
         const copyRouteDriverFields = (target,source,fields) => {
             for(const field of fields){
                 if(Object.hasOwn(source,field))target[field]=source[field];else delete target[field];
@@ -20261,7 +20662,7 @@ function LeadershipAccessPage(){
                         next.driverRosterId=String(person.id);
                 }
                 if (old && ((old.driverRosterId!=null ? String(old.driverRosterId)!==String(next.driverRosterId ?? '') : portalName(old.driver)!==portalName(next.driver) || portalRosterMatches(lists,old.driver).length>1) ||
-                    [old.driverArrivalRosterId,old.driverEtaRosterId,old.driverHoursRosterId].some(id=>id!=null && String(id)!==String(next.driverRosterId ?? ''))))clearRouteDriverArrival(next);
+                    [old.driverArrivalRosterId,old.driverEtaRosterId,old.driverHoursRosterId,old.driverRouteWork?.rosterId].some(id=>id!=null && String(id)!==String(next.driverRosterId ?? ''))))clearRouteDriverArrival(next);
                 return next;
             });
         };
@@ -20269,7 +20670,16 @@ function LeadershipAccessPage(){
             const prior=new Map((before || []).map(row=>[String(row.id),row]));
             for(const row of rows || []){
                 if(row.driverAssignmentNeedsReview)throw new Error('The saved driver assignment for '+(row.serviceUnit || row.route || row.id)+' changed. Select the current driver in the Route Table.');
-                if(sameRouteDriver(prior.get(String(row.id)),row))continue;
+                const old=prior.get(String(row.id));
+                for(const [field,keys] of Object.entries(routeFilingFields)){
+                    if(row[field+'AssignmentNeedsReview'])throw new Error('Select the current '+field+' in the Route Table before saving.');
+                    if(!keys.some(k=>row[k]!=null && row[k]!==''))continue;
+                    if(old && [field,...keys].every(k=>row[k]===old[k]))continue;
+                    const id=routeFiledId(row,field);
+                    if(!uniquePortalRoster(routeFilingPeople(lists,field)).some(p=>String(p.id)===id && portalNamesMatch(p,row[field])))
+                        throw new Error('Select the current '+field+' in the Route Table before saving.');
+                }
+                if(sameRouteDriver(old,row))continue;
                 if((row.driverRosterId!=null || portalRosterMatches(lists,row.driver).length>1) && !routeBoundDriver(lists,row))
                     throw new Error('Select the roster driver for '+(row.serviceUnit || row.route || row.driver)+' in the Route Table before saving.');
             }
@@ -20283,6 +20693,19 @@ function LeadershipAccessPage(){
                 <option value="!clear">- Select -</option>
                 {!bound && row.driver && <option value="" disabled>{row.driverAssignmentNeedsReview?'Assignment changed · confirm driver':row.driver}</option>}
                 {choices.map(person=><option key={person.id} value={String(person.id)}>{duplicates.has(portalName(person.name))?person.name+' · '+person.id:person.name}</option>)}
+            </select>;
+        };
+        const RouteFilingPicker = ({row,field,choices,drivers=[],disabled,onChoose}) => {
+            const people=uniquePortalRoster([...choices,...drivers]);
+            const review=row[field+'AssignmentNeedsReview'], id=routeFiledId(row,field), selected=!review && people.find(p=>String(p.id)===id && portalNamesMatch(p,row[field]));
+            const counts=new Map(), available=new Set(people);
+            for(const p of people)counts.set(portalName(p.name),(counts.get(portalName(p.name)) || 0)+1);
+            const options=list=>list.filter(p=>available.has(p)).map(p=><option key={p.id} value={String(p.id)}>{p.name}{counts.get(portalName(p.name))>1?' · '+p.id:''}</option>);
+            return <select disabled={disabled} aria-label={'Roster '+field+' for '+(row.serviceUnit || row.route || row.id)} className="w-full text-center bg-slate-900 border border-slate-600 text-white rounded px-1 py-1 text-[10px] focus:ring-1 focus:ring-indigo-500 outline-none" value={selected?id:review || row[field]?'':'!clear'} onChange={e=>onChoose(e.target.value==='!clear'?'':e.target.value)}>
+                <option value="!clear">- Select -</option>
+                {!selected && (review || row[field]) && <option value="" disabled>{review?'Assignment changed · confirm '+field:row[field]}</option>}
+                {options(choices)}
+                {drivers.length>0 && <optgroup label="Drivers working as helpers">{options(drivers)}</optgroup>}
             </select>;
         };
         const reconcileRouteDriverEdit = (before,local,remote,merged,saving=false) => {
@@ -20325,7 +20748,7 @@ function LeadershipAccessPage(){
                 copyRouteDriverFields(next,remote,[...routeDriverReportFields,'checkedIn']);
                 if(inheritedTime)copyRouteDriverFields(next,remote,['timeOffDock']);
             } else if(remote && (portalName(remote.driver)!==portalName(local.driver) ||
-                [remote.driverRosterId,remote.driverEtaRosterId,remote.driverArrivalRosterId,remote.driverHoursRosterId]
+                [remote.driverRosterId,remote.driverEtaRosterId,remote.driverArrivalRosterId,remote.driverHoursRosterId,remote.driverRouteWork?.rosterId]
                     .some(id=>id!=null && String(id)!==String(local.driverRosterId ?? '')))){
                 clearRouteDriverArrival(next,remote,!inheritedTime);
             }
@@ -21279,7 +21702,8 @@ function LeadershipAccessPage(){
             const applyLocalRouteTableChange = (nextRows,driverChoice) => {
                 if (!user || !isEditing || activeTab !== 'routes' || routesSubTab !== 'table' || !canEditSection('routes') || isLoading) return;
                 const token = crypto.randomUUID();
-                const boundRows=bindChangedRouteDrivers(data.routeTable,nextRows,masterSnapshotRef.current,driverChoice);
+                const boundDrivers=bindChangedRouteDrivers(data.routeTable,nextRows,masterSnapshotRef.current,driverChoice?.field?null:driverChoice);
+                const boundRows=bindRouteFilingChanges(data.routeTable,boundDrivers,masterSnapshotRef.current,driverChoice);
                 const auditedRows = markUniformAuditChanges(data.routeTable, normalizeRouteTablePrefixes(numberRouteRows(boundRows)));
                 setLocalRouteAssignmentEdit(previous => createLocalRouteAssignmentEdit(previous, data.routeTable, auditedRows, user.uid, activeDate, token));
                 setData(previous => previous.routeTable===data.routeTable ? {...previous,routeTable:auditedRows} :
@@ -21451,16 +21875,15 @@ function LeadershipAccessPage(){
                 rows: savedPreloadDay(activeDate)?.routeTable, notes: savedPreloadDay(activeDate)?.shiftNotes,
                 schedule: allPreloadSchedules[activeDate], dateKey: activeDate, clock: preloadClock
             });
-            const preloadScheduleForDay = dateKey => {
-                const schedule = allPreloadSchedules[dateKey] || { contractor: '', door: '', status: 'Pending' };
-                const team = getLinkedPreloadTeam(savedPreloadDay(dateKey)?.routeTable, dateKey);
-                return team ? { ...schedule, contractor: team.contractor || '' } : schedule;
-            };
+            const preloadScheduleForDay = dateKey => preloadScheduleView(savedPreloadDay(dateKey),allPreloadSchedules[dateKey],dateKey);
             const preloadShareSchedule = preloadScheduleForDay(activeDate);
             const preloadShareContractor = String(preloadShareSchedule.contractor ?? '').trim();
             const preloadShareDoor = String(preloadShareSchedule.door ?? '').trim().replace(/^(?:dock\s+)?door(?:\s+#?\s*|\s*#)\s*/i, '').trim();
             const preloadShareReady = Boolean(preloadShareContractor && preloadShareDoor);
-            const showPreloadAlert = preloadEnabled && preloadTimeReached && (ACTIVE_LOCATION==='austin' || preloadShareReady);
+            const preloadShareArrived = isPreloadArrivedStatus(preloadShareSchedule.status);
+            const preloadShareContext = useRef(null);
+            preloadShareContext.current = {date:activeDate,uid:user?.uid || 'local',schedule:preloadShareSchedule};
+            const showPreloadAlert = preloadEnabled && preloadTimeReached && !preloadShareArrived && (ACTIVE_LOCATION==='austin' || preloadShareReady);
             useEffect(() => { setRouteOptionsId(null); setPreloadArrivalError(''); }, [activeDate, user?.uid, isEditMode]);
             const closeRouteOptions = () => {
                 setRouteOptionsId(null);
@@ -21811,7 +22234,7 @@ function LeadershipAccessPage(){
 
             const acknowledgePreloadReminder = async () => {
                 const todayKey = getChicagoDateKey();
-                if (activeDate !== todayKey || isLoading || !preloadShareReady || preloadAckInFlight.current) return;
+                if (activeDate !== todayKey || isLoading || !preloadShareReady || preloadShareArrived || preloadAckInFlight.current) return;
                 preloadAckInFlight.current = true;
                 setIsAcknowledgingPreload(true);
                 setPreloadAckError('');
@@ -21819,6 +22242,9 @@ function LeadershipAccessPage(){
                 const currentUser = auth?.currentUser || user;
                 const currentUid = currentUser?.uid || 'local';
                 const acknowledgedBy = cleanFirstName((masterLists.nameOverrides || {})[currentUid] || userName || getDefaultUserName(currentUser));
+                const stillPending = () => getChicagoDateKey()===todayKey && (!auth || auth.currentUser?.uid===currentUid)
+                    && preloadShareContext.current.date===todayKey && preloadShareContext.current.uid===currentUid
+                    && canSharePreloadSchedule(preloadShareSchedule,preloadShareContext.current.schedule);
                 const acknowledgedAt = new Date();
                 const timestamp = acknowledgedAt.toISOString();
                 const timeLabel = acknowledgedAt.toLocaleTimeString('en-US', { timeZone: ACTIVE_LOCATION_TIME_ZONE, hour: 'numeric', minute: '2-digit' });
@@ -21850,35 +22276,38 @@ function LeadershipAccessPage(){
                         setPreloadAckError('Could not prepare the reminder image. Please try again.');
                         return null;
                     });
-                    if (!png || getChicagoDateKey() !== todayKey || (auth && auth.currentUser?.uid !== currentUid)) return;
+                    if (!png || !stillPending()) return;
                     if (db) {
                         const recapRef = doc(db, 'artifacts', appId, 'public', 'data', 'dailyRecaps', todayKey);
-                        await runTransaction(db, async transaction => {
-                            const recapSnap = await transaction.get(recapRef);
+                        const scheduleRef = doc(db, 'artifacts', appId, 'public', 'data', 'preloadSchedules', todayKey);
+                        const saved = await runTransaction(db, async transaction => {
+                            const [recapSnap,scheduleSnap] = await Promise.all([transaction.get(recapRef),transaction.get(scheduleRef)]);
                             const recap = recapSnap.exists() ? recapSnap.data() : {};
+                            if (!stillPending() || !canSharePreloadSchedule(preloadShareSchedule,preloadScheduleView(recap,scheduleSnap.data(),todayKey))) return false;
                             const { notes } = addAcknowledgement(recap.shiftNotes || []);
                             transaction.set(recapRef, {
                                 shiftNotes: notes,
                                 lastUpdatedBy: acknowledgedBy,
                                 lastUpdatedAt: timestamp
                             }, { merge: true });
+                            return true;
                         });
-                        // Acknowledging logs the reminder; schedule status is updated manually.
+                        if (!saved) return;
                     } else {
                         const { notes } = addAcknowledgement(data.shiftNotes || []);
                         setData(prev => ({ ...prev, shiftNotes: notes }));
                     }
-                    if (getChicagoDateKey() !== todayKey || (auth && auth.currentUser?.uid !== currentUid)) return;
+                    if (!stillPending()) return;
                     try { locationLocalStorage.setItem(`geodis_preload_ack_${todayKey}`, 'true'); }
                     catch (error) { console.warn('Could not cache the preload acknowledgement:', error); }
                     setPreloadDismissed(true);
                     const fileName = `Afternoon-Preload-Reminder-${todayKey}.png`;
                     try {
                         downloadBlobFile(png, fileName);
-                        setPreloadShareNotice({date:todayKey, uid:currentUid, message:'Acknowledged. Share the downloaded reminder in the group chat.'});
+                        setPreloadShareNotice({date:todayKey, uid:currentUid, schedule:preloadShareSchedule, message:'Acknowledged. Share the downloaded reminder in the group chat.'});
                     } catch (error) {
                         console.error('Could not start the preload reminder download:', error);
-                        setPreloadShareNotice({date:todayKey, uid:currentUid, message:'Acknowledged. The image download could not be started.', png, fileName});
+                        setPreloadShareNotice({date:todayKey, uid:currentUid, schedule:preloadShareSchedule, message:'Acknowledged. The image download could not be started.', png, fileName});
                     }
                 } catch(e) {
                     console.error("Failed to sync preload acknowledgement:", e);
@@ -22058,9 +22487,11 @@ function LeadershipAccessPage(){
                     if (canRemindForLocation && isViewingToday && due && !completed && !playedAlerts.current[id] && playDashboardSound(eventKey)) playedAlerts.current[id] = true;
                 });
                 if (isViewingToday && morningReportReminder && morningReportReminderSoundDate.current !== today && playDashboardSound('morningReportCompliance')) morningReportReminderSoundDate.current = today;
-                const notes = data.shiftNotes || [], arrived = isPreloadArrivedStatus(allPreloadSchedules[today]?.status);
-                const messageDone = preloadDismissed || arrived || notes.some(note => note.system && note.preloadReminder === true && note.preloadDate === today);
+                const notes = data.shiftNotes || [];
+                const messageDone = preloadDismissed || notes.some(note => note.system && note.preloadReminder === true && note.preloadDate === today);
+                if (!isViewingToday || !showPreloadAlert || messageDone) stopDashboardSounds('preloadMessage');
                 if (isViewingToday && showPreloadAlert && !messageDone && !playedAlerts.current[1230] && playDashboardSound('preloadMessage')) playedAlerts.current[1230] = true;
+                if (!isViewingToday || !preloadArrivalAlert) stopDashboardSounds('preloadArrival');
                 if (isViewingToday && preloadArrivalAlert && !preloadArrivalSounds.current.has(preloadArrivalAlert.signature)
                     && playDashboardSound('preloadArrival')) preloadArrivalSounds.current.add(preloadArrivalAlert.signature);
                 if (isViewingToday && sameDayArrivalReminders.length) {
@@ -22917,7 +23348,7 @@ function LeadershipAccessPage(){
                     const uniformNoteText = (!isUniform && uniformRaw && uniformRaw !== 'no') ? cols[12] : '';
 
                     parsedRoutes.push({
-                        id: Date.now().toString() + Math.random().toString(36).substr(2, 5),
+                        id: crypto.randomUUID(),
                         cnt: cols[0] || '',
                         door: doorVal,
                         serviceUnit: suVal,
@@ -22940,11 +23371,10 @@ function LeadershipAccessPage(){
 
                 if (e.target) e.target.value ="";
                 if (parsedRoutes.length > 0) {
-                    const nd = JSON.parse(JSON.stringify(data));
-                    if (!nd.routeTable) nd.routeTable = [];
-                    nd.routeTable = [...nd.routeTable, ...parsedRoutes];
-                    applyLocalRouteTableChange(nd.routeTable);
-                    setRoutePasteFeedback(`✅ Successfully extracted ${parsedRoutes.length} routes!`);
+                    const existing=data.routeTable||[],fresh=RouteWorkbookImport.newRows(existing,parsedRoutes);
+                    if(fresh.length)applyLocalRouteTableChange([...existing,...fresh]);
+                    const skipped=parsedRoutes.length-fresh.length;
+                    setRoutePasteFeedback(fresh.length+' route(s) added.'+(skipped?' '+skipped+' already in this table were skipped.':''));
                 } else {
                     setRoutePasteFeedback(`❌ Could not detect route data. Check Excel format.`);
                 }
@@ -23162,9 +23592,9 @@ function LeadershipAccessPage(){
                 catch(error){setDataExportError(error.message || 'This report could not be downloaded. Please try again.');}
             };
             const exportToCSV = () => { if(filteredHistoryData.length)performDataExport(summaryDataReport(filteredHistoryData,historyDateFrom,historyDateTo,calculateKPIs,toFixedSafe)); };
-            const exportHistoryRoutesToCSV = () => { if(filteredHistoryData.length)performDataExport(routeDataReport(filteredHistoryData,{start:historyDateFrom,end:historyDateTo})); };
+            const exportHistoryRoutesToCSV = () => { if(filteredHistoryData.length)performDataExport(routeDataReport(filteredHistoryData,{start:historyDateFrom,end:historyDateTo,lists:masterLists})); };
             const exportHistoricalMetricsToCSV = type => { if(filteredHistoryData.length)performDataExport(metricsDataReport(filteredHistoryData,type,historyDateFrom,historyDateTo,metricsReportingDirectory(masterLists).display)); };
-            const exportCurrentRoutesToCSV = () => { if(data.routeTable?.length)performDataExport(routeDataReport([{date:activeDate,routeTable:data.routeTable}],{current:true,date:activeDate})); };
+            const exportCurrentRoutesToCSV = () => { if(data.routeTable?.length)performDataExport(routeDataReport([{date:activeDate,routeTable:data.routeTable}],{current:true,date:activeDate,lists:masterLists})); };
 
             const handleDownloadScreenshot = async () => {
                 if(!accountCanAction(user,ownerPermissionKey(activeTab),'export',accessProfile)){setSaveError('You do not have export permission for this section.');return;}
@@ -23227,11 +23657,11 @@ function LeadershipAccessPage(){
                         const isTeamAssignment = element.matches('[data-team-assignment-screenshot="true"]');
                         const isTruckAssignmentRequest = element.matches('[data-truck-assignment-request="true"]');
                         const isBonusPanel = element.matches('[data-bonus-screenshot-panel="true"]');
-                        const bonusTableWidths = isBonusPanel ? Array.from(element.querySelectorAll('table'), table => table.getBoundingClientRect().width) : [];
+                        const captureTableWidths = isBonusPanel || element===routesScreenshotRef.current ? Array.from(element.querySelectorAll('table'), table => table.getBoundingClientRect().width) : [];
                         const isReportPanel = isMorningReport || isTeamAssignment || isTruckAssignmentRequest;
                         const baseWidth = Math.ceil(isReportPanel ? Math.max(isTruckAssignmentRequest ? 900 : 1100, element.getBoundingClientRect().width) : isMasterPanel
                             ? element.getBoundingClientRect().width
-                            : Math.max(element.offsetWidth, element.scrollWidth, element.getBoundingClientRect().width, ...bonusTableWidths));
+                            : Math.max(element.offsetWidth, element.scrollWidth, element.getBoundingClientRect().width, ...captureTableWidths));
                         screenshotClone = element.cloneNode(true);
                         screenshotClone.style.position = 'fixed';
                         screenshotClone.style.left = '-10000px';
@@ -24287,7 +24717,7 @@ function LeadershipAccessPage(){
 
             const startEditingMasterItem = (item) => {
                 setEditingMasterId(item.id);
-                setEditMasterValues({ name: item.name, nameAliases: Array.isArray(item.nameAliases) ? [...item.nameAliases] : [], phone: masterActiveTab === 'contractors' ? getContractorContactPhone(item,masterLists) : displayTeamPhone(item.phone), ownerDriverId: masterActiveTab === 'contractors' ? String(resolveContractorOwnerDriver(item,masterLists.drivers || [],masterLists.helpers || [])?.id || item.ownerDriverId || '') : '', ownerContactRole: resolveContractorOwnerDriver(item,masterLists.drivers || [],masterLists.helpers || [])?.contactRole || item.ownerContactRole || 'drivers', ownerContactSeparate: item.ownerContactSeparate === true, contractorId: item.contractorId || '', owner: item.owner || '', total: item.total || 0, planned: item.planned || 0 });
+                setEditMasterValues({ name: item.name, nameAliases: Array.isArray(item.nameAliases) ? [...item.nameAliases] : [], phone: masterActiveTab === 'contractors' ? getContractorContactPhone(item,masterLists) : displayTeamPhone(item.phone), ownerDriverId: String(item.ownerDriverId || ''), ownerContactRole: item.ownerContactRole || 'drivers', ownerContactSeparate: item.ownerContactSeparate === true, contractorId: item.contractorId || '', owner: item.owner || '', total: item.total || 0, planned: item.planned || 0 });
             };
 
             const useExistingMasterContact = person => {
@@ -24374,8 +24804,6 @@ function LeadershipAccessPage(){
                     await setDoc(docRef, { ...updated, lastUpdatedBy: userName || currentUid, lastUpdatedAt: new Date().toISOString() });
                 } catch(e) { console.error("Failed to save preload day:", e); }
             };
-
-            const isPreloadArrivedStatus = (status) => ['arrived', 'completed', 'compliant'].includes(String(status || '').trim().toLowerCase());
 
             const copyPreviousPreloadWeek = async () => {
                 if (!canEditSection('preload') || !canEditSection('preloadAssignments')) return;
@@ -25372,9 +25800,9 @@ function LeadershipAccessPage(){
             const arrivals=useDriverEventFeed(eventUid,ACTIVE_LOCATION,'arrival');
             const etas=useDriverEventFeed(eventUid,ACTIVE_LOCATION,'eta',warehouseDay);
             const canAcknowledgeArrival=Boolean(eventUid && driverPortalAllowed('driverAcknowledgeArrival',user));
-            const arrivalAck=useDriverArrivalAcknowledgement(eventUid,ACTIVE_LOCATION,canAcknowledgeArrival,arrivals.resolve);
+            const arrivalAck=useDriverEventActions(eventUid,ACTIVE_LOCATION,canAcknowledgeArrival,arrivals.resolve);
             const [reopenedArrival,setReopenedArrival]=useState(null);
-            const reopened=reopenedArrival?.uid===eventUid && reopenedArrival.site===ACTIVE_LOCATION && arrivals.rows.find(row=>row.id===reopenedArrival.id);
+            const reopened=reopenedArrival?.uid===eventUid && reopenedArrival.site===ACTIVE_LOCATION && arrivals.rows.find(row=>row.id===reopenedArrival.id && row.dismissed===reopenedArrival.dismissed);
             const displayedArrival=useRef(null);
             const driverPopup=reopened || arrivals.undismissed.find(row=>row.id===displayedArrival.current) || arrivals.undismissed[0] || etas.undismissed[0];
             useLayoutEffect(()=>{displayedArrival.current=driverPopup?.kind==='arrival'?driverPopup.id:null;},[driverPopup?.id]);
@@ -25394,14 +25822,18 @@ function LeadershipAccessPage(){
                 if(teamTasksLoaded && !managerSourceBaselineRef.current.tasks){managerAlerts.filter(alert=>alert.rule==='taskAttention').forEach(alert=>managerSoundRef.current.set(alert.signature,now));managerSourceBaselineRef.current.tasks=true;}
                 if(scopedRecipientsLoaded && !managerSourceBaselineRef.current.recipients){managerAlerts.filter(alert=>alert.rule==='noteAcknowledgment').forEach(alert=>managerSoundRef.current.set(alert.signature,now));managerSourceBaselineRef.current.recipients=true;}
                 const alive=new Set(managerAlerts.map(alert=>alert.signature));
-                for(const key of managerSoundRef.current.keys()) if(!alive.has(key)) managerSoundRef.current.delete(key);
+                for(const key of managerSoundRef.current.keys()) if(!alive.has(key)) {
+                    if(isPreloadManagerSignature(key)) stopDashboardSounds('managerAlert',key);
+                    managerSoundRef.current.delete(key);
+                }
                 if(!savedManagerAlerts.enabled || savedManagerAlerts.muted || savedDashboardSounds.muted || savedDashboardSounds.volume===0){stopDashboardSounds('managerAlert');return;}
                 const eligible=managerAlerts.filter(alert=>{
                     const rule=savedManagerAlerts.rules[alert.rule], previous=managerSoundRef.current.get(alert.signature);
                     return rule.sound!=='silent' && (previous===undefined || (rule.repeatMinutes>0 && now-previous>=rule.repeatMinutes*60000));
                 });
                 if(!eligible.length || !audioReady) return;
-                if(playDashboardSound('managerAlert',{presetId:savedManagerAlerts.rules[eligible[0].rule].sound})) eligible.forEach(alert=>managerSoundRef.current.set(alert.signature,now));
+                const scope=eligible.every(alert=>isPreloadManagerSignature(alert.signature)) ? eligible[0].signature : undefined;
+                if(playDashboardSound('managerAlert',{presetId:savedManagerAlerts.rules[eligible[0].rule].sound,scope})) eligible.forEach(alert=>managerSoundRef.current.set(alert.signature,now));
             },[managerAlerts,managerAlertsLoaded,canManageRecords,managerAlertNow,savedManagerAlerts,savedDashboardSounds,audioReady,teamTasksLoaded,scopedRecipientsLoaded]);
             const desktopNotificationOpenRef=useRef(null);
             const desktopManagerKnownRef=useRef(null);
@@ -25443,25 +25875,34 @@ function LeadershipAccessPage(){
                 if(!state){desktopManagerKnownRef.current={known:new Set(managerAlerts.map(alert=>alert.signature)),tasks:teamTasksLoaded,recipients:managerRecipientsLoaded};return;}
                 if(teamTasksLoaded && !state.tasks)managerAlerts.filter(alert=>alert.rule==='taskAttention').forEach(alert=>state.known.add(alert.signature));
                 if(managerRecipientsLoaded && !state.recipients)managerAlerts.filter(alert=>alert.rule==='noteAcknowledgment').forEach(alert=>state.known.add(alert.signature));
-                for(const alert of managerAlerts)if(!state.known.has(alert.signature))showDesktopAlert({key:'manager:'+alert.signature,title:alert.title,body:formatDriverCallNotificationBody(alert.message,alert.orderReference),target:{kind:'manager',alert},ownerOnly:true});
                 desktopManagerKnownRef.current={known:new Set(managerAlerts.map(alert=>alert.signature)),tasks:teamTasksLoaded,recipients:managerRecipientsLoaded};
+                for(const key of state.known) if(isPreloadManagerSignature(key) && !desktopManagerKnownRef.current.known.has(key))closePreloadDesktopAlert('manager:'+key);
+                for(const alert of managerAlerts)if(!state.known.has(alert.signature))showDesktopAlert({key:'manager:'+alert.signature,title:alert.title,body:formatDriverCallNotificationBody(alert.message,alert.orderReference),target:{kind:'manager',alert},ownerOnly:true,
+                    stillActive:isPreloadManagerSignature(alert.signature) ? ()=>desktopManagerKnownRef.current?.known.has(alert.signature) : undefined});
             },[managerAlerts,managerAlertsLoaded,canManageRecords,teamTasksLoaded,managerRecipientsLoaded]);
             useEffect(()=>{
                 if(!user || isLoading || !soundSettingsLoaded)return;
                 const today=getChicagoDateKey(),items=[];
-                if(activeDate!==today){desktopReminderKnownRef.current=null;return;}
+                if(activeDate!==today){
+                    for(const key of desktopReminderKnownRef.current || [])if(isPreloadReminderKey(key))closePreloadDesktopAlert(key);
+                    desktopReminderKnownRef.current=null;
+                    return;
+                }
                 for(const [id,due,label] of [[12,timeAlerts.show12,'LSF PFL 12 PM Route Update Has Been Sent'],[17,timeAlerts.show17,'LSF PFL 5 PM Route Update Has Been Sent'],[19,timeAlerts.show19,'LSF PFL EOD Route Update Has Been Sent']]){
                     if(canRemindForLocation && due && !isComplianceReminderResolved(id,label))items.push({key:'compliance:'+today+':'+id,title:'Compliance reminder',body:displayComplianceLabel(label),target:{kind:'overview'}});
                 }
                 if(morningReportReminder)items.push({key:'morning-report:'+today,title:'Morning Report compliance reminder',body:morningReportReminder.overdue?'Morning Report is overdue. Send it to the audit team now.':'Send the Morning Report to the audit team by 11:45 AM ' + locationClockLabel() + '.',target:{kind:'morning-report'}});
-                const arrived=isPreloadArrivedStatus(allPreloadSchedules[today]?.status),notes=data.shiftNotes || [];
-                if(showPreloadAlert && !preloadDismissed && !arrived && !notes.some(note=>note.system && note.preloadReminder && note.preloadDate===today))items.push({key:'preload-message:'+today,title:'Preload reminder',body:getPreloadMessageReminderText(preloadScheduleForDay(today)),target:{kind:'overview'}});
+                const notes=data.shiftNotes || [];
+                if(showPreloadAlert && !preloadDismissed && !notes.some(note=>note.system && note.preloadReminder && note.preloadDate===today))items.push({key:'preload-message:'+today+(preloadShareSchedule.linkedAssignmentId ? ':'+preloadShareSchedule.linkedAssignmentId : ''),title:'Preload reminder',body:getPreloadMessageReminderText(preloadShareSchedule),target:{kind:'overview'}});
                 if(preloadArrivalAlert)items.push({key:'preload-arrival:'+today+':'+preloadArrivalAlert.signature,title:'Preload arrival check',body:'Review the preload team’s arrival status.',target:{kind:'overview'}});
                 for(const team of sameDayArrivalReminders)items.push({key:'same-day-arrival:'+team.signature,title:team.title,body:team.message,target:{kind:'overview'}});
                 const prior=desktopReminderKnownRef.current;
-                if(prior)for(const item of items)if(!prior.has(item.key))showDesktopAlert(item);
                 desktopReminderKnownRef.current=new Set(items.map(item=>item.key));
-            },[sameDayArrivalSignature,reportPrefix,canRemindForLocation,user?.uid,isLoading,soundSettingsLoaded,activeDate,timeAlerts,dismissedAlerts,preloadDismissed,showPreloadAlert,preloadArrivalAlert?.signature,morningReportReminder?.dateKey,morningReportReminder?.overdue,data.loadout?.compliance,data.shiftNotes,data.routeTable,allPreloadSchedules]);
+                if(prior){
+                    for(const key of prior)if(isPreloadReminderKey(key) && !desktopReminderKnownRef.current.has(key))closePreloadDesktopAlert(key);
+                    for(const item of items)if(!prior.has(item.key))showDesktopAlert(isPreloadReminderKey(item.key) ? {...item,stillActive:()=>desktopReminderKnownRef.current?.has(item.key)} : item);
+                }
+            },[sameDayArrivalSignature,reportPrefix,canRemindForLocation,user?.uid,isLoading,soundSettingsLoaded,activeDate,timeAlerts,dismissedAlerts,preloadDismissed,showPreloadAlert,preloadShareSchedule.linkedAssignmentId,preloadArrivalAlert?.signature,morningReportReminder?.dateKey,morningReportReminder?.overdue,data.loadout?.compliance,data.shiftNotes,data.routeTable,allPreloadSchedules]);
 
             const resolveManagerIssue = async alert => {
                 if(!canManageRecords || !canManageLocationRecords(auth.currentUser) || auth.currentUser.uid!==user?.uid || !db || managerAlertWriteRef.current || !['urgentFollowUp','driverIssue'].includes(alert.rule)) return;
@@ -25790,7 +26231,7 @@ function LeadershipAccessPage(){
                                             {(canManageRecords||recentInbox.policy.enabled||canApproveDeletion)&&<div className="flex flex-wrap gap-1 border-b border-slate-800 p-2" aria-label="Notification sections"><button type="button" aria-pressed={notificationView==='activity'} onClick={()=>setNotificationView('activity')} className={'rounded-lg px-3 py-2 text-xs '+(notificationView==='activity'?'bg-slate-800 text-white':'text-slate-400')}>Activity ({activityNotificationCount})</button>{canManageRecords&&<button type="button" aria-pressed={notificationView==='manager'} onClick={()=>setNotificationView('manager')} className={'rounded-lg px-3 py-2 text-xs '+(notificationView==='manager'?'bg-slate-800 text-white':'text-slate-400')}>Manager Alerts ({managerAlerts.length})</button>}<button type="button" aria-pressed={notificationView==='deletions'} onClick={()=>setNotificationView('deletions')} className={'rounded-lg px-3 py-2 text-xs '+(notificationView==='deletions'?'bg-slate-800 text-white':'text-slate-400')}>Deletion requests ({recentInbox.count})</button></div>}
                                             {notificationView==='deletions'?<RecentDeletionRequests inbox={recentInbox} account={user} canApprove={canApproveDeletion}/>:canManageRecords && notificationView==='manager' ? <div data-popover-scroll="true" className="max-h-[65dvh] overflow-y-auto"><ManagerAlertsList owner={canManageRecords} alerts={managerAlerts} loaded={managerAlertsLoaded} enabled={savedManagerAlerts.enabled} open={openManagerAlert} resolve={resolveManagerIssue} dismiss={dismissManagerAlert} dismissAll={()=>dismissManagerAlerts(managerAlerts)} busy={managerAlertBusy} error={managerAlertError || (dashboardConnection==='lost' ? 'Connection lost. Warnings use the last synced records.' : '')} /></div> : <div data-popover-scroll="true" className="max-h-80 overflow-y-auto">
                                                 {driverFeedError && <div role="alert" className="p-3 text-xs text-amber-200">Driver alerts could not refresh. <button type="button" className="underline" onClick={()=>{if(arrivals.error)arrivals.retry();if(etas.error)etas.retry();}}>Retry</button></div>}
-                                                {arrivals.rows.map(event=><button key={'arrival:'+event.id} type="button" className="w-full border-b border-slate-800 px-4 py-3 text-left hover:bg-slate-900" onClick={()=>{setReopenedArrival({uid:eventUid,site:event.site,id:event.id});setIsShiftNotificationOpen(false);}}>
+                                                {arrivals.rows.map(event=><button key={'arrival:'+event.id} type="button" className="w-full border-b border-slate-800 px-4 py-3 text-left hover:bg-slate-900" onClick={()=>{setReopenedArrival({uid:eventUid,site:event.site,id:event.id,dismissed:event.dismissed});setIsShiftNotificationOpen(false);}}>
                                                     <span className="block text-xs font-bold text-amber-300">Pending driver arrival</span>
                                                     <span className="block text-sm">{event.driverName} · {event.routeNumber}</span>
                                                     <time dateTime={event.arrivedAt} className="block text-xs text-slate-400">{new Date(event.arrivedAt).toLocaleString('en-US',{timeZone:ACTIVE_LOCATION_TIME_ZONE,month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'})}</time>
@@ -25955,10 +26396,10 @@ function LeadershipAccessPage(){
                         </div>
                     </header>
 
-                    {driverPopup && <div hidden={isShiftNotificationOpen}>
+                    {driverPopup && <div className="driver-event-layer" hidden={isShiftNotificationOpen}>
                         <DriverEventPopup key={JSON.stringify([eventUid,driverPopup.site,driverPopup.id])} event={driverPopup} ack={arrivalAck}
                             zone={ACTIVE_LOCATION_TIME_ZONE} canAcknowledge={canAcknowledgeArrival} fromBell={Boolean(reopened)}
-                            dismiss={()=>{(driverPopup.kind==='arrival'?arrivals:etas).dismiss(driverPopup.id);setReopenedArrival(null);}}/>
+                            dismiss={async()=>{if(driverPopup.dismissed || await arrivalAck.run(driverPopup,'driverDismissEvent'))setReopenedArrival(old=>old?.id===driverPopup.id?null:old);}}/>
                     </div>}
                     <main style={activeTab === 'metrics' && metricsSubTab !== 'feedback' ? {maxWidth:'92rem'} : undefined} data-task-unread-count={taskNotifications.length} className="dashboard-main-content max-w-7xl mx-auto px-4 py-8">
                         {recentDeletionNotice&&<div role="status" data-dashboard-edit-ignore="true" className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-indigo-700/50 bg-indigo-950/20 p-4 text-sm text-indigo-100"><span>{recentDeletionNotice}</span><button type="button" aria-label="Dismiss deletion message" onClick={()=>setRecentDeletionNotice('')}><X className="h-4 w-4"/></button></div>}
@@ -26014,7 +26455,7 @@ function LeadershipAccessPage(){
                                     );
                                 })}
 
-                                {preloadShareNotice?.date === activeDate && preloadShareNotice.uid === (user?.uid || 'local') && (
+                                {preloadShareNotice?.date === activeDate && preloadShareNotice.uid === (user?.uid || 'local') && canSharePreloadSchedule(preloadShareNotice.schedule,preloadShareSchedule) && (
                                     <div className="mb-4 flex flex-wrap items-center gap-2 text-sm text-slate-300">
                                         <p role="status">{preloadShareNotice.message}</p>
                                         {preloadShareNotice.png && <button type="button"
@@ -26028,7 +26469,7 @@ function LeadershipAccessPage(){
                                     </div>
                                 )}
                                 {/* Preload Alert */}
-                                {activeDate === getChicagoDateKey() && showPreloadAlert && !preloadDismissed && !(data.shiftNotes || []).some(n => n.system && n.preloadReminder === true && n.preloadDate === activeDate) && !isPreloadArrivedStatus(allPreloadSchedules[getChicagoDateKey()]?.status) && (
+                                {activeDate === getChicagoDateKey() && showPreloadAlert && !preloadDismissed && !(data.shiftNotes || []).some(n => n.system && n.preloadReminder === true && n.preloadDate === activeDate) && (
                                     <div className="dashboard-reminder mb-6 bg-amber-500/20 border border-amber-500/50 text-amber-400 p-4 rounded-xl flex flex-wrap items-center gap-4 shadow-[0_0_15px_rgba(245,158,11,0.2)] animate-in slide-in-from-top-2 relative">
                                         <div className="bg-amber-500/20 p-2 rounded-lg animate-pulse"><AlertTriangle className="w-6 h-6" /></div>
                                         <div className="min-w-0 flex-1">
@@ -26324,7 +26765,7 @@ function LeadershipAccessPage(){
                                                                 {todayPreload.contractor && (
                                                                     <StatusBadge
                                                                         status={isPreloadArrivedStatus(todayPreload.status)}
-                                                                        isEditing={isEditing}
+                                                                        isEditing={isEditing && !todayPreload.arrivalOnRoute}
                                                                         trueLabel="Arrived"
                                                                         onClick={() => updatePreloadDay(activeDate, 'status', isPreloadArrivedStatus(todayPreload.status) ? 'Pending' : 'Arrived')}
                                                                     />
@@ -26496,9 +26937,8 @@ function LeadershipAccessPage(){
                                                     (data.routeTable || []).map((row,rowIndex) => (
                                                         <tr key={row.id} className="hover:bg-slate-700/30 transition-colors group" style={{ backgroundColor: '#1e293b' }}>
                                                             {ROUTE_COLUMNS.map((col, colIdx) => {
-                                                                const val = col.key==='cnt'?String(rowIndex+1):row[col.key];
+                                                                const val = col.key==='cnt'?String(rowIndex+1):col.key==='returned' && !isEditing?routeReturnLabel(row):row[col.key];
                                                                 const listItems = ['drivers', 'helpers'].includes(col.list) ? routePeopleOptions[col.list] : (masterLists[col.list] || []);
-                                                                const isNotInList = val && !listItems.find(i => i.name === val);
                                                                 const CellContent = col.key === 'contractor' ? RouteContractorCell : React.Fragment;
                                                                 const cellProps = col.key === 'contractor' ? { isPreload: row.preloadArrival?.date === activeDate } : {};
 
@@ -26518,17 +26958,15 @@ function LeadershipAccessPage(){
                                                                             ) : col.type === 'time' ? (
                                                                                 <span className="font-medium text-slate-300">{formatTime(val) || '-'}</span>
                                                                             ) : (
-                                                                                <RouteNameDetails col={col} value={col.key==='cube'?formatRouteCube(val):col.key==='hos'?formatRouteHOS(val):val} masterLists={masterLists} row={row} />
+                                                                                col.key==='hos' ? <RouteHOSValue row={row} site={ACTIVE_LOCATION} date={activeDate} lists={masterLists}/> : <RouteNameDetails col={col} value={col.key==='cube'?formatRouteCube(val):val} masterLists={masterLists} row={row} />
                                                                             )
                                                                         ) : (
                                                                             col.key === 'cnt' ? <span title="Automatic route count">{val}</span> : col.key==='driver' ? <RouteDriverPicker row={row} drivers={routePeopleOptions.drivers}
                                                                                 disabled={!accountCanAction(user,'routes','edit') && !(accountCanAction(user,'routes','add') && !savedDailySnapshot.data?.routeTable?.some(r=>r.id===row.id))}
                                                                                 onChoose={rosterId=>applyLocalRouteTableChange(data.routeTable,{routeId:row.id,rosterId})}/> : col.type === 'select' ? (
-                                                                                <select className="w-full text-center bg-slate-900 border border-slate-600 text-white rounded px-1 py-1 text-[10px] focus:ring-1 focus:ring-indigo-500 outline-none" value={val || ''} onChange={(e) => { const nd = JSON.parse(JSON.stringify(data)); const rowIndex = nd.routeTable.findIndex(r => r.id === row.id); if (rowIndex >= 0) { nd.routeTable[rowIndex][col.key] = e.target.value; applyLocalRouteTableChange(nd.routeTable); } }}>
-                                                                                    <option value="">- Select -</option>
-                                                                                    {isNotInList && <option value={val}>⚡ {val} (Not in List)</option>}
-                                                                                    {listItems.map(item => <option key={item.id} value={item.name}>{item.name}</option>)}
-                                                                                </select>
+                                                                                <RouteFilingPicker row={row} field={col.key} choices={listItems} drivers={col.key==='helper'?routePeopleOptions.drivers:[]}
+                                                                                    disabled={!accountCanAction(user,'routes','edit') && !(accountCanAction(user,'routes','add') && !savedDailySnapshot.data?.routeTable?.some(r=>r.id===row.id))}
+                                                                                    onChoose={rosterId=>applyLocalRouteTableChange(data.routeTable,{routeId:row.id,field:col.key,rosterId})}/>
                                                                             ) : col.type === 'checkbox' ? (
                                                                                 <input type="checkbox" className="w-4 h-4 rounded border-slate-600 bg-slate-900 cursor-pointer" checked={!!val} disabled={col.key==='checkedIn' && !val && !!row.driverArrivalRequestId} title={col.key==='checkedIn' && !val && row.driverArrivalRequestId?'Acknowledge the pending arrival in Notifications':undefined} onChange={(e) => { const nd = JSON.parse(JSON.stringify(data)); const r = nd.routeTable.find(r => r.id === row.id); if (r) { r[col.key] = e.target.checked; applyLocalRouteTableChange(nd.routeTable); } }} />
                                                                             ) : col.type === 'custom_uniform' ? (
@@ -26537,7 +26975,9 @@ function LeadershipAccessPage(){
                                                                                     {!row.uniform && <input type="text" className="w-full min-w-[40px] text-[9px] bg-slate-800 text-amber-300 border border-slate-600 rounded px-1 py-1 outline-none" placeholder="Note..." value={row.uniformNote || ''} onChange={(e) => { const nd = JSON.parse(JSON.stringify(data)); const r = nd.routeTable.find(r => r.id === row.id); if (r) { r.uniformNote = e.target.value; applyLocalRouteTableChange(nd.routeTable); } }} />}
                                                                                 </div>
                                                                             ) : (
-                                                                                <input type={col.type === 'time' ? 'time' : 'text'} className="w-full text-center bg-slate-900 border border-slate-600 rounded px-1 py-1 text-[10px] text-white focus:ring-1 focus:ring-indigo-500 outline-none" value={val || ''} title={col.key==='hos'?'Hours:minutes; 11h 16m, 11:16, or decimal hours are accepted':undefined} onBlur={e=>{if(!['cube','hos'].includes(col.key))return;const value=col.key==='cube'?roundRouteCube(e.currentTarget.value):formatRouteHOS(e.currentTarget.value);if(value===val)return;const nd=JSON.parse(JSON.stringify(data));const r=nd.routeTable.find(item=>item.id===row.id);if(r){r[col.key]=value;applyLocalRouteTableChange(nd.routeTable);}}} onChange={(e) => { const nd = JSON.parse(JSON.stringify(data)); const r = nd.routeTable.find(r => r.id === row.id); if (r) { r[col.key] = e.target.value; applyLocalRouteTableChange(nd.routeTable); } }} />
+                                                                                <div className={col.key==='hos'?'flex items-center gap-1':'contents'}>
+                                                                                {col.key==='hos' && <RouteHOSValue editing row={row} site={ACTIVE_LOCATION} date={activeDate} lists={masterLists}/>}
+                                                                                <input data-panel-screenshot-ignore={col.key==='hos'?'true':undefined} aria-label={col.key==='hos'?'Planned HOS':undefined} type={col.type === 'time' ? 'time' : 'text'} placeholder={col.key==='hos'?'Plan':undefined} className="min-w-0 w-full text-center bg-slate-900 border border-slate-600 rounded px-1 py-1 text-[10px] text-white focus:ring-1 focus:ring-indigo-500 outline-none" value={val ?? ''} title={col.key==='hos'?'Planned route duration. 11h 16m, 11:16, or decimal hours are accepted':undefined} onBlur={e=>{if(!['cube','hos'].includes(col.key))return;const value=col.key==='cube'?roundRouteCube(e.currentTarget.value):formatRouteHOS(e.currentTarget.value);if(value===val)return;const nd=JSON.parse(JSON.stringify(data));const r=nd.routeTable.find(item=>item.id===row.id);if(r){r[col.key]=value;applyLocalRouteTableChange(nd.routeTable);}}} onChange={(e) => { const nd = JSON.parse(JSON.stringify(data)); const r = nd.routeTable.find(r => r.id === row.id); if (r) { r[col.key] = e.target.value; applyLocalRouteTableChange(nd.routeTable); } }} /></div>
                                                                             )
                                                                         )}
                                                                         </CellContent>
@@ -26865,7 +27305,7 @@ function LeadershipAccessPage(){
                                 
                                 {historyView!=='hos'&&dataExportError&&<p role="alert" className="mb-4 text-sm text-rose-300">{dataExportError}</p>}
                                 {historyView!=='hos'&&<HistoryPageControls page={shownHistoryPage} view={historyView} onChange={index=>setHistoryPage({key:historyPageKey,index})}/>}
-                                {historyView === 'hos' ? <HoursOfServicePanel records={historyData} loaded={managerHistoryLoaded || historyData.length > 0} today={getChicagoDateKey()} /> : (<div className="bg-slate-800 rounded-2xl border border-slate-700 overflow-hidden shadow-2xl relative">
+                                {historyView === 'hos' ? <HoursOfServicePanel site={ACTIVE_LOCATION} lists={masterLists} records={historyData} loaded={managerHistoryLoaded || historyData.length > 0} today={getChicagoDateKey()} /> : (<div className="bg-slate-800 rounded-2xl border border-slate-700 overflow-hidden shadow-2xl relative">
                                     <div className="overflow-x-auto">
                                         {historyView === 'routes' ? (
                                             <table className="w-full text-center align-middle border-collapse min-w-[1200px]">
@@ -26887,7 +27327,7 @@ function LeadershipAccessPage(){
                                                             <tr key={`${date}-${row.id}`} className="hover:bg-slate-700/30 transition-colors bg-[#1e293b]">
                                                                 <td className="px-3 py-2 text-[10px] font-bold text-indigo-400 whitespace-nowrap border-r border-slate-700/30">{date}</td>
                                                                 {ROUTE_COLUMNS.map((col, colIdx) => {
-                                                                    const val = row[col.key];
+                                                                    const val = col.key==='returned'?routeReturnLabel(row):row[col.key];
                                                                     return (
                                                                         <td key={colIdx} className={`px-2 py-1 text-[10px] border-r border-slate-700/30 last:border-r-0 align-middle text-center ${col.noWrap ? 'whitespace-nowrap' : 'break-words'}`}>
                                                                             {col.type === 'checkbox' ? (
@@ -26897,7 +27337,7 @@ function LeadershipAccessPage(){
                                                                             ) : col.type === 'time' ? (
                                                                                 <span className="text-slate-300 font-medium">{formatTime(val) || '-'}</span>
                                                                             ) : (
-                                                                                <RouteNameDetails col={col} value={col.key==='cube'?formatRouteCube(val):col.key==='hos'?formatRouteHOS(val):val} masterLists={masterLists} row={row} />
+                                                                                col.key==='hos' ? <RouteHOSValue row={row} site={ACTIVE_LOCATION} date={date} lists={masterLists}/> : <RouteNameDetails col={col} value={col.key==='cube'?formatRouteCube(val):val} masterLists={masterLists} row={row} />
                                                                             )}
                                                                         </td>
                                                                     );
@@ -27821,7 +28261,7 @@ function LeadershipAccessPage(){
                                 </div>
                                 <nav aria-label="Settings sections" className="dashboard-modal-tabs flex gap-1 px-3 border-b border-slate-700 bg-slate-800/40 shrink-0 overflow-x-auto">
                                     {[['personal','My Settings'], ['users', 'Users & Permissions'], ['leadership','Leadership Access'], ['history', 'Activity History'], ['dataManagement', 'Data Management'], ['backup', 'Backup & Restore'], ['sounds', 'Sounds & Alerts'], ['managerAlerts', 'Manager Alerts'], ['rings', 'Rings'], ['locations','Locations']].filter(([key])=>
-                                        key==='personal' ? true : key==='leadership' ? isAdminUser || leadershipAccess.canManageAccess : key==='locations' ? isAdminUser && (locationEnabled || canActivateLocations)
+                                        key==='personal' ? true : key==='leadership' ? isAdminUser || leadershipAccess.canManageAccess : key==='locations' ? (locationEnabled && canManageRecords) || canActivateLocations
                                         : key==='users' ? canManageUserAccounts || canManageRecords
                                         : ['history','backup'].includes(key) ? canManageRecords
                                         : key === 'rings' ? allowRingSettings
@@ -27840,6 +28280,8 @@ function LeadershipAccessPage(){
                                         <LocationAdministration context={locationContext} account={user} accounts={managedAccounts}
                                             onRegistryChange={applyLocationRegistry} />
                                     )}
+                                    {locationEnabled && !isAdminUser && isLocationAdmin && settingsTab === 'locations' &&
+                                        <WarehouseAddressSettings context={locationContext} account={user} site={ACTIVE_LOCATION}/>}
                                     {canActivateLocations && settingsTab === 'locations' && (
                                         <section className="space-y-3 rounded-xl border border-slate-700 bg-slate-800/40 p-4">
                                             <h3 className="font-bold text-white">Activate locations</h3>
@@ -28156,8 +28598,9 @@ function LeadershipAccessPage(){
                                                         const dateObj = new Date(dayStr + 'T12:00:00');
                                                         const dayName = dateObj.toLocaleDateString('en-US', { weekday: 'long' });
                                                         const dateFormatted = dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-                                                        const isCompleted = isPreloadArrivedStatus(dayData.status);
-                                                        const displayStatus = isCompleted ? 'Arrived' : (dayData.status || 'Pending');
+                                                        const effectiveSchedule=preloadScheduleForDay(dayStr);
+                                                        const isCompleted = isPreloadArrivedStatus(effectiveSchedule.status);
+                                                        const displayStatus = isCompleted ? 'Arrived' : (effectiveSchedule.status || 'Pending');
                                                         return (
                                                             <tr key={dayStr} className="hover:bg-slate-700/30 transition-colors">
                                                                 <td className="px-4 py-3">
@@ -28189,7 +28632,7 @@ function LeadershipAccessPage(){
                                                                 </td>
                                                                 <td className="px-4 py-3 text-center">
                                                                     <button 
-                                                                        disabled={!canEditSection('preload')} onClick={() => updatePreloadDay(dayStr, 'status', isCompleted ? 'Pending' : 'Arrived')}
+                                                                        disabled={!canEditSection('preload') || effectiveSchedule.arrivalOnRoute} onClick={() => updatePreloadDay(dayStr, 'status', isCompleted ? 'Pending' : 'Arrived')}
                                                                         className={`w-full px-3 py-2 rounded-lg text-[10px] font-black tracking-wider uppercase transition-all border cursor-pointer ${isCompleted ? 'bg-emerald-900/40 text-emerald-400 border-emerald-500/30 hover:bg-emerald-900/60' : 'bg-amber-900/40 text-amber-400 border-amber-500/30 hover:bg-amber-900/60'}`}
                                                                     >
                                                                         {displayStatus}
@@ -28277,7 +28720,7 @@ function LeadershipAccessPage(){
                                                     <div className="min-w-[180px] flex-1">
                                                         <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Owner</label>
                                                         <input type="text" className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:ring-1 focus:ring-indigo-500 outline-none" value={newMasterItem.owner || ''} onChange={e => setNewMasterItem({...newMasterItem, owner: e.target.value, ownerDriverId: ''})} />
-                                                        <ContractorOwnerDriverLink value={newMasterItem} onChange={setNewMasterItem} drivers={masterLists.drivers || []} helpers={masterLists.helpers || []} fieldId="new-contractor-driver-link" />
+                                                        <ContractorOwnerDriverLink disabled={!canManageRecords} value={newMasterItem} onChange={setNewMasterItem} drivers={masterLists.drivers || []} helpers={masterLists.helpers || []} fieldId="new-contractor-driver-link" />
                                                         <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-2 mb-1.5" htmlFor="new-contractor-phone">Phone (Optional)</label>
                                                         <input id="new-contractor-phone" type="tel" inputMode="tel" autoComplete="tel" className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:ring-1 focus:ring-indigo-500 outline-none" placeholder="512 579-6526" value={newMasterItem.phone || ''} onBlur={() => setNewMasterItem(previous=>({...previous,phone:displayTeamPhone(previous.phone)}))} onChange={e => {setMasterPhoneError('');setNewMasterItem({...newMasterItem,phone:e.target.value});}} />
                                                     </div>
@@ -28321,7 +28764,7 @@ function LeadershipAccessPage(){
                                                             {masterActiveTab === 'contractors' ? (
                                                                 <div className="flex flex-col gap-2">
                                                                     {canEditSection('masterLists') && (
-                                                                        <div><span className="text-[9px] text-slate-400 uppercase font-bold pl-1 block mb-0.5">Owner</span><input type="text" className="w-full bg-slate-950 border border-indigo-500/50 rounded px-3 py-1.5 text-sm text-white focus:ring-1 focus:ring-indigo-500 outline-none" value={editMasterValues.owner || ''} onChange={(e) => setEditMasterValues({ ...editMasterValues, owner: e.target.value, ownerDriverId: '' })} /><ContractorOwnerDriverLink value={editMasterValues} onChange={setEditMasterValues} drivers={masterLists.drivers || []} helpers={masterLists.helpers || []} companyId={item.id} fieldId={`contractor-driver-link-${item.id}`} /><label className="text-[9px] text-slate-400 uppercase font-bold pl-1 block mt-2 mb-0.5" htmlFor={`contractor-phone-${item.id}`}>Phone (Optional)</label><input id={`contractor-phone-${item.id}`} type="tel" inputMode="tel" autoComplete="tel" className="w-full bg-slate-950 border border-indigo-500/50 rounded px-3 py-1.5 text-sm text-white focus:ring-1 focus:ring-indigo-500 outline-none" placeholder="512 579-6526" value={editMasterValues.phone || ''} onBlur={() => setEditMasterValues(previous=>({...previous,phone:displayTeamPhone(previous.phone)}))} onChange={e => {setMasterPhoneError('');setEditMasterValues({...editMasterValues,phone:e.target.value});}} /></div>
+                                                                        <div><span className="text-[9px] text-slate-400 uppercase font-bold pl-1 block mb-0.5">Owner</span><input type="text" className="w-full bg-slate-950 border border-indigo-500/50 rounded px-3 py-1.5 text-sm text-white focus:ring-1 focus:ring-indigo-500 outline-none" disabled={!canManageRecords && !!editMasterValues.ownerDriverId} value={editMasterValues.owner || ''} onChange={(e) => setEditMasterValues({ ...editMasterValues, owner: e.target.value, ownerDriverId: '' })} /><ContractorOwnerDriverLink disabled={!canManageRecords} value={editMasterValues} onChange={setEditMasterValues} drivers={masterLists.drivers || []} helpers={masterLists.helpers || []} companyId={item.id} fieldId={`contractor-driver-link-${item.id}`} /><label className="text-[9px] text-slate-400 uppercase font-bold pl-1 block mt-2 mb-0.5" htmlFor={`contractor-phone-${item.id}`}>Phone (Optional)</label><input id={`contractor-phone-${item.id}`} type="tel" inputMode="tel" autoComplete="tel" className="w-full bg-slate-950 border border-indigo-500/50 rounded px-3 py-1.5 text-sm text-white focus:ring-1 focus:ring-indigo-500 outline-none" placeholder="512 579-6526" value={editMasterValues.phone || ''} onBlur={() => setEditMasterValues(previous=>({...previous,phone:displayTeamPhone(previous.phone)}))} onChange={e => {setMasterPhoneError('');setEditMasterValues({...editMasterValues,phone:e.target.value});}} /></div>
                                                                     )}
                                                                     <div className="flex gap-2">
                                                                     <div className="flex-1"><span className="text-[9px] text-slate-400 uppercase font-bold pl-1 block mb-0.5">Total</span><input type="number" disabled={!canEditSection('masterLists')} className={`w-full rounded px-3 py-1.5 text-sm outline-none ${canEditSection('masterLists') ? 'bg-slate-950 border border-indigo-500/50 text-white focus:ring-1 focus:ring-indigo-500' : 'bg-slate-950/40 border border-slate-700 text-slate-500 cursor-not-allowed'}`} value={editMasterValues.total} onChange={(e) => canEditSection('masterLists') && setEditMasterValues({ ...editMasterValues, total: e.target.value })} /></div>
