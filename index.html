@@ -9112,11 +9112,11 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
             { key: 'pcs', label: 'Pcs', type: 'text', width: 'w-12', noWrap: true },
             { key: 'cube', label: 'Cube', type: 'text', width: 'w-12', noWrap: true },
             { key: 'mileage', label: 'Mi.', type: 'text', width: 'w-16', noWrap: true },
+            { key: 'hos', label: 'HOS', type: 'text', width: 'w-16', noWrap: true },
             { key: 'uniform', label: 'Uni.', type: 'custom_uniform', width: 'w-20', noWrap: true },
             { key: 'timeOffDock', label: 'ETA', type: 'time', width: 'w-20', noWrap: true },
             { key: 'returned', label: 'Ret', type: 'text', width: 'w-16', noWrap: true },
-            { key: 'checkedIn', label: 'CIN', type: 'checkbox', width: 'w-16', noWrap: true },
-            { key: 'hos', label: 'HOS', type: 'text', width: 'w-16', noWrap: true }
+            { key: 'checkedIn', label: 'CIN', type: 'checkbox', width: 'w-16', noWrap: true }
         ];
 
         const driverReturnLabel = (count,hasTrash) => {
@@ -9911,8 +9911,6 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
             }).map(item=>item.row);
             const parse = table => {
                 const start=header(table.rows);if(start<0)return null;
-                const driverKeyColumn=table.rows[start].findIndex(value=>norm(value)==='driverkey');
-                if (table.rows[start].filter(value=>norm(value)==='driverkey').length>1) throw new Error('The DriverKey column appears more than once.');
                 const map=columns(table.rows[start]),missing=Object.keys(map).filter(key=>map[key]<0);
                 if(missing.length)throw new Error(`The sheet is missing these columns: ${missing.map(key=>({firstName:'First Name',lastName:'Last Name',surveyCnt:'Survey Count',surveyAvg:'Survey Average',onTime:'On-Time %',completion:'Completion %',exchange:'Exchange %'}[key])).join(', ')}.`);
                 for(const [key,names]of Object.entries(aliases))if(table.rows[start].filter(value=>names.includes(norm(value))).length!==1)throw new Error(`The ${key} column appears more than once. Choose a report with one set of metric columns.`);
@@ -9927,7 +9925,6 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
                     if(total){if(totals)throw new Error('More than one Total row was found. Import one complete WTD or MTD report at a time.');totals=values;continue;}
                     const row={firstName,lastName,...values},key=nameKey(row);
                     if (row.exchange === null && text(raw[map.exchange])) row.exchangeUnavailable = true;
-                    if (driverKeyColumn>=0 && text(raw[driverKeyColumn])) row.metricDriverKey=text(raw[driverKeyColumn]);
                     if(seen.has(key))throw new Error(`The sheet contains the same driver name more than once (${firstName} ${lastName}). Correct the duplicate before importing.`);
                     seen.add(key);rows.push(row);
                 }
@@ -9954,7 +9951,6 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
                 const named=headings && columns(headings);
                 if (headings && (Object.values(named).includes(-1) || Object.values(aliases).some(names=>headings.filter(v=>names.includes(norm(v))).length!==1)))
                     throw new Error('Paste one complete set of metric column headers.');
-                if (headings && headings.filter(v=>norm(v)==='driverkey').length>1) throw new Error('The DriverKey column appears more than once.');
                 const rows=[];let totals=null;
                 for (let i=start+1;i<lines.length;i++) {
                     const cells=lines[i];
@@ -9975,7 +9971,7 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
                         totals=metrics;
                     } else {
                         if (!firstName&&!lastName) throw new Error('Row '+(i+1)+' is missing a driver name.');
-                        rows.push({firstName,lastName,...metrics,...(driverKey?{metricDriverKey:driverKey}:{}),
+                        rows.push({firstName,lastName,...metrics,
                             ...(metrics.exchange===null && cells[map.exchange]?{exchangeUnavailable:true}:{})});
                     }
                 }
@@ -9997,6 +9993,7 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
                 if (!['wtd','mtd'].includes(tab) || (!report?.rows?.length && !(paste && report?.totals)) || (!paste && !report.totals))
                     throw new Error('Choose a complete WTD or MTD report.');
                 const review=reviewNames(report,people),existing=data.metricsTracker?.[tab] || [];
+                const incomingIds=new Set(review.map(item=>text(item.driverKey)).filter(Boolean));
                 const merged=existing.slice(),byName=new Map(),byId=new Map(),updated=[],touched=new Set(),seen=new Set(),seenIds=new Set(),seenSources=new Set();
                 const choices=new Set([...people.importChoices,...existing.map(metricsPersonName)]);
                 const needsOriginalTotal=paste && !report.totals && data.metricsTracker?.[tab+'Totals']!=null;
@@ -10007,9 +10004,10 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
                 };
                 existing.forEach((row,i)=>{
                     const name=metricsPersonName(row);
-                    const canonical=row.metricNameConfirmed || !normalizeContactNameKey(name) ? people.importName(name) : matchReportName(row,people).name;
+                    const canonical=row.metricNameConfirmed || !normalizeContactNameKey(name) ? people.importName(name)
+                        : matchReportName(incomingIds.size ? row : {...row,metricDriverKey:undefined},people).name;
                     for (const label of [name,row.metricReportName,canonical,...confirmedMetricSpellings(row)]) indexSaved(byName,normalizeContactNameKey(label),i);
-                    indexSaved(byId,text(row.metricDriverKey),i);
+                    if (incomingIds.has(text(row.metricDriverKey))) indexSaved(byId,text(row.metricDriverKey),i);
                 });
                 for (const [i,row] of report.rows.entries()) {
                     const {source,name,driverKey,idTarget}=review[i],target=name || selections[i];
@@ -10897,7 +10895,7 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
                             const key=normalizeContactNameKey(label);
                             (key===item.idTarget || findSurveyNameMatch(raw,new Set([key])) ? possible : others).push(label);
                         }
-                        return <label key={i} className="mt-3 block text-sm font-semibold text-slate-100">{item.source}{item.driverKey && ' · DriverKey '+item.driverKey}
+                        return <label key={i} className="mt-3 block text-sm font-semibold text-slate-100">{item.source}
                             <select className="mt-1 block w-full rounded border border-slate-600 bg-slate-900 p-2" value={selections[i] || ''} onChange={event=>{
                                 const next=selections.slice();next[i]=event.target.value;setSelections(next);setError('');
                             }}>
@@ -18024,7 +18022,7 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
         const RouteHOSValue = ({row,site,date,lists,editing=false}) => {
             const hours=routeHOS(row,site,date,lists);
             const details=useMemo(()=>hosDetails(row,site,date,hours),[row,site,date,hours.rosterId,hours.source]);
-            const value=<span className="whitespace-nowrap tabular-nums">{hours.minutes==null?'—':<>{hosTimeText(hours.minutes)} <span className="text-[9px] text-slate-400">{hours.recorded?'Actual':'Est.'}</span></>}</span>;
+            const value=<span className="whitespace-nowrap tabular-nums">{hours.minutes==null?'—':hosTimeText(hours.minutes)}{hours.minutes!=null && hours.recorded && <span className="text-[9px] text-slate-400"> Actual</span>}</span>;
             if (editing) return <><span data-panel-screenshot-ignore="true"><RouteNameDetails detailsOverride={details} value="ⓘ"/></span><span className="hidden" data-panel-screenshot-only="true" data-panel-screenshot-display="inline">{value}</span></>;
             return <RouteNameDetails detailsOverride={details} value={value}/>;
         };
@@ -21155,6 +21153,12 @@ function LeadershipAccessPage(){
             ? [...new Set([!row.metricAutoSpelling && row.metricReportName,...(Array.isArray(row.metricReportAliases) ? row.metricReportAliases : [])].filter(Boolean))]
             : [];
         const plausibleMetricSpelling = (key, candidate) => {
+            // KPI reports may shorten a compound surname to its initial and append a numeric suffix.
+            const initial=key.match(/^(\p{L}{2,}) (\p{L})\d*$/u);
+            if (initial) {
+                const [first,surname]=candidate.split(' ');
+                if (first===initial[1] && surname?.length>1 && surname.startsWith(initial[2]) && !/\d/.test(candidate)) return true;
+            }
             const source=key.split(' '),target=candidate.split(' ');
             if (source.length<2 || !source.some(word=>word.length>=3) || /\d/.test(key+candidate)) return false;
             if (findSurveyNameMatch(key,new Set([candidate]))) return true;
@@ -27322,7 +27326,7 @@ function LeadershipAccessPage(){
                                             <div>
                                                 {metricsSubTab === 'feedback' 
                                                     ?"* Highlight the feedback rows in Excel (Date, Name, Type, Score, Order, Comment) and paste here. Missing/blank driver names will auto-fill from the row above. Positive/negative reviews highlight automatically." 
-                                                    :"* Simply highlight the rows in Excel (from 'First Name' or 'DriverKey' down) and paste. The data will be extracted automatically."}
+                                                    :"* Copy the driver rows from Excel and paste them here."}
                                             </div>
                                             {pasteFeedback && <span className={`font-bold text-right ml-2 ${pasteFeedback.includes('✅') ? 'text-emerald-400' : 'text-rose-400'}`}>{pasteFeedback}</span>}
                                         </div>
