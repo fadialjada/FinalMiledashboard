@@ -151,35 +151,28 @@
         /* Keep desktop sticky headers attached to the document, not a
            full-height overflow container. Tables keep their own scrollers. */
         body { overflow-x: clip !important; overflow-y: visible !important; }
-        .dashboard-page-shell { overflow-x: clip; overflow-y: visible; }
-
-        .dashboard-header {
+        .dashboard-page-shell {
+            --dashboard-content-width: 80rem;
             box-sizing: border-box;
-            width: var(--header-visible-width, 100%);
-            max-width: 100%;
+            max-inline-size: var(--header-visible-width, 100%);
             margin-inline-start: var(--header-visible-left, 0px);
-            container: dashboard-header / inline-size;
+            overflow-x: clip;
+            overflow-y: visible;
         }
-        @container dashboard-header (max-width: 76rem) {
-            .dashboard-header-grid {
-                grid-template-columns: minmax(0, 1fr) auto;
-                grid-template-areas: "brand actions" "nav nav";
-                height: auto;
-                row-gap: 0;
-                padding-block: .25rem;
+
+        /* At pinch zoom the fixed desktop footer follows the same visible region as Overview. */
+        @media (min-width: 768px) and (pointer: fine), (min-width: 1024px) {
+            .dashboard-page-shell > .dashboard-footer {
+                width: var(--header-visible-width, auto);
+                left: var(--header-visible-left, 0px);
             }
-            .dashboard-header-brand { grid-area: brand; }
-            .dashboard-header-actions { grid-area: actions; }
-            .dashboard-nav-wrap { grid-area: nav; }
         }
-        @container dashboard-header (max-width: 40rem) {
-            .dashboard-header-grid {
-                grid-template-columns: minmax(0, 1fr) !important;
-                grid-template-areas: "brand" "actions" "nav" !important;
-            }
-            .dashboard-header-actions { min-width: 0; flex-wrap: wrap; }
+        .dashboard-main-content[data-section="overview"] {
+            width: 100%;
+            max-width: var(--dashboard-content-width);
+            min-width: 0;
+            container: dashboard-overview / inline-size;
         }
-        .dashboard-header-date { flex: none; white-space: nowrap; }
         .dashboard-header-calendar { max-width: calc(var(--header-visible-width, 100vw) - 1.5rem); }
 
         .dashboard-location-switcher {
@@ -469,10 +462,10 @@
             }
 
             .dashboard-header-date {
+                order: -1;
                 width: max-content;
                 max-width: 100%;
-                margin-left: auto;
-                order: 1;
+                margin-right: auto;
                 padding: 0 !important;
                 flex-shrink: 0;
             }
@@ -483,12 +476,12 @@
             }
 
             .dashboard-header-calendar {
-                position: absolute !important;
-                top: 100% !important;
-                left: auto !important;
-                right: 0 !important;
+                position: fixed !important;
+                top: calc(var(--phone-viewport-top, 0px) + 0.75rem) !important;
+                left: calc(var(--header-visible-left, 0px) + 0.75rem) !important;
+                right: 0.75rem !important;
                 transform: none !important;
-                width: min(24rem, calc(var(--header-visible-width, 100vw) - 1.5rem)) !important;
+                width: auto !important;
                 max-height: calc(var(--phone-viewport-height, 100dvh) - 1.5rem);
                 overflow-y: auto;
             }
@@ -8800,6 +8793,25 @@ body.balanced-picture-theme :where(button,input,textarea,select,option,table) {f
 .overview-ring-history div {display:flex;align-items:baseline;justify-content:space-between;gap:5px;margin:2px 0;}
 .overview-ring-history dd {margin:0;color:var(--dial-ink);font-variant-numeric:tabular-nums;font-weight:600;}
 .overview-period-actions {display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
+/* A pinched viewport can be narrower than the media-query viewport. */
+@container dashboard-overview (max-width: 46rem) {
+  .dashboard-data-stamp { flex-wrap:wrap; gap:.5rem; }
+  .dashboard-data-stamp > * { min-width:0; max-width:100%; overflow-wrap:anywhere; }
+  .dashboard-data-stamp > .flex { flex-wrap:wrap; }
+  .grid.md\:grid-cols-2, .grid.md\:grid-cols-3 { grid-template-columns:minmax(0,1fr); }
+}
+@container dashboard-overview (max-width: 37rem) {
+  .metric-ring-row.overview-rings {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+  .overview-ring-card:is([data-metric="surveyCnt"],[data-metric="response"]) {grid-column:span 1;}
+  .overview-route-issues {grid-template-columns:minmax(0,1fr);}
+}
+@container dashboard-overview (max-width: 18rem) {
+  .metric-ring-row.overview-rings {grid-template-columns:minmax(0,1fr);}
+  .overview-period-actions, .overview-period {max-width:100%;flex-wrap:wrap;justify-content:center;}
+  .overview-performance-header {overflow-wrap:anywhere;}
+  :is([data-dashboard-card="completed"],[data-dashboard-card="check-in"]) {flex-wrap:wrap;gap:.5rem;}
+  :is([data-dashboard-card="completed"],[data-dashboard-card="check-in"]) > .text-right {margin-inline-start:auto;}
+}
 .arc-replay {font:inherit;font-size:12px;font-weight:600;border:1px solid var(--dial-line,var(--fmo-theme-line,#586171));color:inherit;background:transparent;padding:7px 12px;border-radius:999px;}
 .arc-replay:focus-visible {outline:2px solid currentColor;outline-offset:2px;}
 .arc-replay:disabled {opacity:.5;}
@@ -26779,7 +26791,7 @@ function LeadershipAccessPage(){
                             zone={ACTIVE_LOCATION_TIME_ZONE} canAcknowledge={canAcknowledgeArrival} fromBell={Boolean(reopened)}
                             dismiss={async()=>{if(driverPopup.dismissed || await arrivalAck.run(driverPopup,'driverDismissEvent'))setReopenedArrival(old=>old?.id===driverPopup.id?null:old);}}/>
                     </div>}
-                    <main style={activeTab === 'metrics' && metricsSubTab !== 'feedback' ? {maxWidth:'92rem'} : undefined} data-task-unread-count={taskNotifications.length} className="dashboard-main-content max-w-7xl mx-auto px-4 py-8">
+                    <main data-section={activeTab} style={activeTab === 'metrics' && metricsSubTab !== 'feedback' ? {maxWidth:'92rem'} : undefined} data-task-unread-count={taskNotifications.length} className="dashboard-main-content max-w-7xl mx-auto px-4 py-8">
                         {recentDeletionNotice&&<div role="status" data-dashboard-edit-ignore="true" className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-indigo-700/50 bg-indigo-950/20 p-4 text-sm text-indigo-100"><span>{recentDeletionNotice}</span><button type="button" aria-label="Dismiss deletion message" onClick={()=>setRecentDeletionNotice('')}><X className="h-4 w-4"/></button></div>}
                         <RouteWindowReminderBar items={routeWindowItems} onOpen={openShiftNoteFromNotification} onHide={item=>saveShiftNoteReadState(Array.from(new Set([...shiftReadIdsRef.current,item.id])))}/>
                         {taskNotifications.length > 0 && !isTeamTasksOpen && <section data-team-task-alert data-html2canvas-ignore="true" data-dashboard-edit-ignore="true" role="status" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/35 bg-rose-950/20 p-4">
