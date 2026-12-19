@@ -18906,6 +18906,9 @@ const WeeklyBilling = (() => {
         }
         for(const p of Object.values(draft.people)){
             for(const [date,pay] of Object.entries(p.payments)){
+                if(draft.forBonusApproval && /[0-9$]/.test(pay.manual || '') && (pay.recordedAmount==null || pay.recordedAmount<0 || !Number.isSafeInteger(Math.round(pay.recordedAmount*100)) || Math.abs(pay.recordedAmount*100-Math.round(pay.recordedAmount*100))>1e-6)){
+                    errors.push(p.name+', '+dateText(date)+' — correct the saved bonus amount in Weekly evaluation before finalizing.');
+                }
                 if(pay.recordedAmount>0 && !pay.routeIds.length)errors.push(`${p.name}, ${dateText(date)}: saved payout has no matching assignment. Check the driver name or missing route in the dashboard.`);
                 if(pay.eligible && pay.amount>0 && !used.has(date+'|'+p.key) && !draft.skippedPayments?.[date+'|'+p.key])errors.push(`${p.name}, ${dateText(date)}: assign the daily bonus to one route or explicitly exclude this payout.`);
             }
@@ -19454,7 +19457,7 @@ const WeeklyBillingFinalReconciliation = ({draft,sourceReport,restoreSource,expo
             const survey=WeeklyBilling.allocationFor(draft,row).reduce((sum,[person])=>sum+draft.people[person].surveyBonus,0);
             return {key:row.id,cents:row.include?Math.round((daily+survey)*100):0};
         });
-        const OwnerFinalizedWeek = ({week,onWeek,onReview,revision,working,billing=false}) => {
+        const OwnerFinalizedWeek = ({week,onWeek,onReview,revision,working,pane,onApproval}) => {
             const [result,setResult]=useState(null),[retry,setRetry]=useState(0);
             useEffect(()=>{
                 let active=true;
@@ -19467,38 +19470,53 @@ const WeeklyBillingFinalReconciliation = ({draft,sourceReport,restoreSource,expo
             const snapshot=current?.snapshot,error=current?.error;
             const format=date=>new Date(date+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
             const btn='rounded-lg border border-slate-600 px-3 py-2 text-sm font-semibold hover:bg-slate-700 disabled:opacity-50';
-            return <section aria-label={billing?'Weekly billing':'Finalized bonuses'} className="rounded-xl border border-slate-700 bg-slate-800 p-4 md:p-5 mb-5">
+            const approval=pane==='approval',billing=pane==='billing';
+            const heading=approval?'Bonus approval':billing?'Weekly billing':'Finalized bonuses';
+            const action='rounded-lg bg-indigo-600 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-50';
+            const total=snapshot?.finalized ? snapshot.lines.reduce((sum,line)=>sum+line.cents,0) : 0;
+            return <section aria-label={heading} className="rounded-xl border border-slate-700 bg-slate-800 p-4 md:p-5 mb-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div><h2 className="text-lg font-bold text-white">{billing?'Weekly billing':'Finalized bonuses'}</h2>
+                    <div><h2 className="text-lg font-bold text-white">{heading}</h2>
                     <p className="mt-1 text-sm text-slate-200">{format(week)} – {format(WeeklyBilling.move(week,6))}</p>
-                    <p className="text-sm text-slate-400">Friday payday {format(WeeklyBilling.move(week,11))}</p></div>
+                    <p className="text-sm text-slate-400">{approval?'Monday review '+format(WeeklyBilling.move(week,7)):'Friday payday '+format(WeeklyBilling.move(week,11))}</p></div>
                     <div className="flex flex-wrap gap-2 items-center">
                         <button className={btn} type="button" disabled={working} aria-label="Previous billing week" onClick={()=>onWeek(WeeklyBilling.move(week,-7))}>‹</button>
                         <label className="text-xs text-slate-300">Workweek containing
                             <input type="date" disabled={working} className="block rounded-md border border-slate-600 bg-slate-900 p-2 text-sm text-white" value={week} onChange={e=>{if(e.target.value)onWeek(getWeekBoundaries(e.target.value).mondayStr);}}/>
                         </label>
                         <button className={btn} type="button" disabled={working} aria-label="Next billing week" onClick={()=>onWeek(WeeklyBilling.move(week,7))}>›</button>
+                        {billing && <button type="button" className={action} disabled={working} onClick={()=>onReview(WeeklyBilling.move(week,7),false)}>{working?'Opening…':'Preview billing'}</button>}
                     </div>
                 </div>
                 <div className="mt-4 border-t border-slate-700 pt-4">
                 {error?<p role="alert">{error} <button className={btn} type="button" onClick={()=>setRetry(n=>n+1)}>Retry</button></p>:!snapshot?<p role="status">Checking the week…</p>:snapshot.finalized?
-                    <><p className="font-semibold text-emerald-300">Finalized {new Date(snapshot.at).toLocaleDateString()}</p>
+                    <><div className="flex items-center justify-between gap-3 flex-wrap" role="status">
+                      <div><p className="font-semibold text-emerald-300">✓ Weekly bonus completed</p>
+                      <p className="text-sm text-slate-300">Finalized {new Date(snapshot.at).toLocaleDateString('en-US',{timeZone:ACTIVE_LOCATION_TIME_ZONE})} · {snapshot.lines.length} routes</p></div>
+                      <div className="text-right"><p className="text-xs text-slate-400">Final bonus total</p><strong className="text-lg text-white">{(total/100).toLocaleString('en-US',{style:'currency',currency:'USD'})}</strong></div>
+                    </div>
                     <details open={!billing} className="mt-2"><summary className="cursor-pointer text-sm font-medium">View finalized bonuses</summary>
                     <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th className="py-2">Company</th><th>Service date and route</th><th className="text-right">Earned bonus</th></tr></thead><tbody>
                     {snapshot.lines.map(line=><tr key={line.key} className="border-t border-slate-700"><td className="py-2">{line.company}</td><td>{line.date} · {line.label}</td><td className="text-right">${(line.cents/100).toFixed(2)}</td></tr>)}</tbody></table></div></details></>
                     :<div className="flex items-center justify-between gap-3 flex-wrap">
-                    <div><h3 className="font-semibold text-white">Bonuses awaiting review</h3><p className="text-sm text-slate-300">Review routes, bonuses and billing names before choosing Finalize week.</p></div>
-                    <button type="button" className="rounded-lg bg-indigo-600 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-50" disabled={working} onClick={()=>onReview(WeeklyBilling.move(week,7))}>{working?'Opening…':'Review billing to finalize week'}</button></div>}
+                    <div className="flex-1" style={{minWidth:'min(225px,100%)'}}>
+                        <h3 className="font-semibold text-amber-300">Weekly bonus pending</h3>
+                        <p className="text-sm text-slate-300 mt-1">{approval?'Review the saved bonuses and choose the correct route for any unassigned amounts. No settlement files are needed.':billing?'Preview the billing sheet here. Approve the weekly bonus in Bonus approval.':'This week has no finalized bonus yet.'}</p>
+                        {approval && <p className="mt-1 text-xs text-slate-400">Finalize week opens a review. Only your confirmation saves the week and notifies contractors.</p>}
+                    </div>
+                    {approval?<button type="button" className={action} disabled={working} onClick={()=>onReview(WeeklyBilling.move(week,7),true)}>{working?'Opening…':'Finalize week'}</button>:
+                        <button type="button" className={btn} disabled={working} onClick={onApproval}>Open bonus approval</button>}
+                    </div>}
                 </div>
             </section>;
         };
-        const OwnerBillingPanels = ({pane,location,user,week,setWeek,revision,working,onReview,billingError,companies,catalog}) => {
+        const OwnerBillingPanels = ({pane,location,user,week,setWeek,revision,working,onReview,billingError,companies,catalog,onApproval}) => {
             const [importWeek,setImportWeek]=useState(null);
             const showStatements=pane==='billing'||pane==='settlements';
-            const showWeek=pane==='billing'||pane==='finalized';
+            const showWeek=pane==='approval'||pane==='billing'||pane==='finalized';
             const receiveWeek=value=>{setImportWeek(value);if(value)setWeek(value);};
             return <>
-                {showWeek && <OwnerFinalizedWeek week={week} onWeek={setWeek} revision={revision} working={working} onReview={onReview} billing={pane==='billing'}/>}
+                {showWeek && <OwnerFinalizedWeek week={week} onWeek={setWeek} revision={revision} working={working} onReview={onReview} pane={pane} onApproval={onApproval}/>}
                 {showWeek && billingError && <p role="alert" className="mb-3 text-amber-300">{billingError}</p>}
                 <div hidden={!showStatements}>
                     {pane==='billing' && <p className="text-sm text-slate-300 mb-3">Review company settlements below. Finalizing bonuses and releasing a company statement are separate steps.</p>}
@@ -19528,7 +19546,8 @@ const WeeklyBillingFinalReconciliation = ({draft,sourceReport,restoreSource,expo
                 if(busy || weekLocked || !onFinalized || !draft.ready || check.errors.length)return;
                 setBusy(true);setDownloadError('');
                 try {
-                    await ownerPayrollCall('ownerFinalizeBonusWeek',{week:draft.week.mondayStr,lines:finalizedBillingLines(draft),billing:FinalBillingComparison.exportSnapshot(draft)});
+                    const saved=await ownerPayrollCall('ownerFinalizeBonusWeek',{week:draft.week.mondayStr,lines:finalizedBillingLines(draft),billing:FinalBillingComparison.exportSnapshot(draft)});
+                    if(!saved?.finalized || saved.week!==draft.week.mondayStr)throw Error('Could not verify finalization. Reopen Bonus approval to check the saved week.');
                     onFinalized();onClose();
                 } catch(e){setDownloadError(e.message);}finally{setBusy(false);}
             };
@@ -19550,6 +19569,8 @@ const WeeklyBillingFinalReconciliation = ({draft,sourceReport,restoreSource,expo
             const dailyTotal=included.reduce((sum,r)=>sum+(r.payee?draft.people[r.payee]?.payments[r.date]?.amount || 0:0),0);
             const recordedDailyTotal=payoutRows.reduce((sum,row)=>sum+row.pay.amount,0);
             const surveyTotal=surveyPeople.reduce((sum,p)=>sum+(included.some(r=>r.id===draft.surveyAllocations[p.key] && r.payee===p.key)?p.surveyBonus:0),0);
+            const approvalTotal=onFinalized?finalizedBillingLines(draft).reduce((sum,item)=>sum+item.cents,0):0;
+            const omitted=payoutRows.filter(({p,date,selected})=>!selected && draft.skippedPayments[date+'|'+p.key]);
             const shown=draft.rows.filter(r=>[r.date,r.routeNumber,r.routeLabel,r.originalContractor,r.billingContractor,...r.crew.map(k=>draft.people[k]?.name || '')].join(' ').toLowerCase().includes(filter.toLowerCase()));
             const format=value=>value==null?'':value;
             const download=async()=>{
@@ -19559,7 +19580,7 @@ const WeeklyBillingFinalReconciliation = ({draft,sourceReport,restoreSource,expo
                 catch(error){setDownloadError(error.message || 'The workbook could not be downloaded.');}
                 finally {setBusy(false);}
             };
-            useEffect(()=>{const handle=e=>{if(e.key==='Escape' && windowMode!=='minimized')onClose();};document.addEventListener('keydown',handle);const old=document.body.style.overflow;document.body.style.overflow=windowMode==='minimized'?old:'hidden';return()=>{document.removeEventListener('keydown',handle);document.body.style.overflow=old;};},[onClose,windowMode]);
+            useEffect(()=>{const handle=e=>{if(e.key==='Escape' && !busy && windowMode!=='minimized')onClose();};document.addEventListener('keydown',handle);const old=document.body.style.overflow;document.body.style.overflow=windowMode==='minimized'?old:'hidden';return()=>{document.removeEventListener('keydown',handle);document.body.style.overflow=old;};},[onClose,windowMode,busy]);
             return createPortal(<div className={"weekly-billing-overlay weekly-billing-"+windowMode} role="dialog" aria-modal={windowMode!=="minimized"} aria-labelledby="weekly-billing-title">
                 <style>{`
                     .weekly-billing-overlay{position:fixed;inset:0;z-index:2147483000;background:rgba(2,6,23,.86);padding:20px;display:flex;align-items:center;justify-content:center;color:#e2e8f0;font-family:inherit}
@@ -19580,10 +19601,19 @@ const WeeklyBillingFinalReconciliation = ({draft,sourceReport,restoreSource,expo
                     @media(max-width:700px){.weekly-billing-overlay{padding:6px}.weekly-billing-dialog{max-height:98dvh}.weekly-billing-top,.weekly-billing-footer,.weekly-billing-body{padding:12px}.weekly-billing-top h2{font-size:16px}.weekly-billing-summary{gap:15px}.weekly-billing-row-details{grid-template-columns:1fr}.weekly-billing-allocation{grid-template-columns:1fr}.weekly-billing-footer{flex-wrap:wrap}.weekly-billing-footer p{max-width:100%}.weekly-billing-footer-actions{margin-left:auto}}
                 `}</style>
                 <div className="weekly-billing-dialog">
-                    <div className="weekly-billing-top"><div><h2 id="weekly-billing-title">Weekly billing preview</h2><p>{WeeklyBilling.dateText(draft.week.mondayStr)} – {WeeklyBilling.dateText(draft.week.sundayStr)} · Monday–Sunday</p></div><div className="weekly-billing-window-actions">{windowMode==='minimized'?<button type="button" className="weekly-billing-button" aria-label="Restore billing preview" title="Restore preview" onClick={()=>setWindowMode('normal')}><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="1"/></svg></button>:<button type="button" className="weekly-billing-button" aria-label="Minimize billing preview" title="Minimize preview — keep edits" onClick={()=>setWindowMode('minimized')}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 15h14"/></svg></button>}<button type="button" className="weekly-billing-button" aria-label={windowMode==='maximized'?'Restore billing preview size':'Maximize billing preview'} title={windowMode==='maximized'?'Restore size':'Maximize preview'} onClick={()=>setWindowMode(windowMode==='maximized'?'normal':'maximized')}><svg viewBox="0 0 20 20" aria-hidden="true">{windowMode==='maximized'?<><path d="M6 5V3h11v11h-2"/><rect x="3" y="6" width="11" height="11" rx="1"/></>:<rect x="3" y="3" width="14" height="14" rx="1"/>}</svg></button><button type="button" className="weekly-billing-button" onClick={onClose} aria-label="Close billing preview" title="Close preview">✕</button></div></div>
+                    <div className="weekly-billing-top"><div><h2 id="weekly-billing-title">{onFinalized?'Weekly bonus approval':'Weekly billing preview'}</h2><p>{WeeklyBilling.dateText(draft.week.mondayStr)} – {WeeklyBilling.dateText(draft.week.sundayStr)} · Monday–Sunday</p></div><div className="weekly-billing-window-actions">{windowMode==='minimized'?<button type="button" className="weekly-billing-button" aria-label="Restore billing preview" title="Restore preview" onClick={()=>setWindowMode('normal')}><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="1"/></svg></button>:<button type="button" className="weekly-billing-button" aria-label="Minimize billing preview" title="Minimize preview — keep edits" onClick={()=>setWindowMode('minimized')}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 15h14"/></svg></button>}<button type="button" className="weekly-billing-button" aria-label={windowMode==='maximized'?'Restore billing preview size':'Maximize billing preview'} title={windowMode==='maximized'?'Restore size':'Maximize preview'} onClick={()=>setWindowMode(windowMode==='maximized'?'normal':'maximized')}><svg viewBox="0 0 20 20" aria-hidden="true">{windowMode==='maximized'?<><path d="M6 5V3h11v11h-2"/><rect x="3" y="6" width="11" height="11" rx="1"/></>:<rect x="3" y="3" width="14" height="14" rx="1"/>}</svg></button><button type="button" className="weekly-billing-button" disabled={busy} onClick={onClose} aria-label="Close billing preview" title="Close preview">✕</button></div></div>
                     <div className="weekly-billing-body">
-                        {onFinalized && <button type="button" className="weekly-billing-button" disabled={busy || weekLocked || !draft.ready || !!check.errors.length} onClick={finalizeWeek}>Finalize week</button>}
-                        <div className={'weekly-billing-notice '+(draft.ready?'good':'wait')}>{draft.ready?`Final Sunday metrics saved · Monday report ${WeeklyBilling.dateText(draft.reportDate)}.`:`Waiting for final Sunday metrics in the Monday report (${WeeklyBilling.dateText(draft.reportDate)}). Download will unlock after they are saved.`} Route, score and deduction edits affect this download only.</div>
+                        {onFinalized?<div className={'weekly-billing-notice '+(weekLocked||check.errors.length?'wait':'good')}>
+                            <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:12}}>
+                                <div><strong style={{fontSize:16}}>Bonus total on assigned routes · {(approvalTotal/100).toLocaleString('en-US',{style:'currency',currency:'USD'})}</strong>
+                                <div>{weekLocked?'This week is locked.':!draft.ready?'Waiting for final Sunday scores in the Monday report.':check.errors.length?'Resolve the items below to finalize this week.':'Ready for approval'}</div></div>
+                                <button type="button" className="weekly-billing-button primary" disabled={busy || weekLocked || !draft.ready || !!check.errors.length} onClick={finalizeWeek}>Confirm finalization</button>
+                            </div>
+                            {check.errors.length>0 && <ul style={{margin:'8px 0',paddingLeft:16,listStyle:'disc'}}>{check.errors.map((error,i)=><li key={i}>{error}</li>)}</ul>}
+                            {omitted.length>0 && <div style={{color:'#fde68a'}}>Excluded bonuses · {omitted.map(({p,date,pay})=>p.name+' '+WeeklyBilling.dateText(date)+' ($'+pay.amount.toFixed(2)+')').join(', ')}</div>}
+                            <p style={{margin:'8px 0 0',color:'#e2e8f0'}}>Confirming permanently saves these bonuses, opens the pay week and notifies the contractors with routes. Company statements stay private until released separately.</p>
+                            {downloadError && <p role="alert" style={{color:'#fecdd3'}}>{downloadError}</p>}
+                        </div>:<div className={'weekly-billing-notice '+(draft.ready?'good':'wait')}>{draft.ready?'Final Sunday metrics saved · Monday report '+WeeklyBilling.dateText(draft.reportDate)+'.':'Waiting for final Sunday metrics in the Monday report ('+WeeklyBilling.dateText(draft.reportDate)+'). Download will unlock after they are saved.'} Route, score and deduction edits affect this download only.</div>}
                         <div className="weekly-billing-summary"><div><span>Included routes</span><strong>{included.length}</strong></div><div><span>Daily bonuses placed</span><strong>${dailyTotal.toFixed(2)}</strong><small style={{display:'block',color:'#94a3b8'}}>of ${recordedDailyTotal.toFixed(2)} recorded</small></div><div><span>Weekly survey · Cost ADJ</span><strong>${surveyTotal.toFixed(2)}</strong></div><div><span>Items to review</span><strong style={{color:check.errors.length?'#fda4af':'#6ee7b7'}}>{check.errors.length}</strong></div></div>
                         <details open={unresolved.length>0}><summary>Daily bonus allocation · {unresolved.length?'choose one route for '+unresolved.length+' payouts':'review saved payouts'}</summary><p style={{color:'#94a3b8',marginTop:8}}>One person per route. One route per person per day. A shared route can be explicitly excluded here.</p><button className="weekly-billing-button" style={{marginTop:8}} onClick={()=>setShowAllPayouts(!showAllPayouts)}>{showAllPayouts?'Show unresolved only':'Review all daily payouts'}</button>{(showAllPayouts?payoutRows:unresolved).map(({p,date,pay,selected})=><div className="weekly-billing-allocation" key={date+p.key}><label>{p.name}<small style={{display:'block',color:'#94a3b8'}}>{WeeklyBilling.dateText(date)} · ${pay.amount}</small></label><select aria-label={`${p.name} ${date} daily bonus route`} value={selected?.id || (draft.skippedPayments[date+'|'+p.key]?'skip':'')} onChange={e=>mutate(next=>{const value=e.target.value;for(const r of next.rows.filter(r=>r.date===date && r.payee===p.key))WeeklyBilling.assign(next,r.id,'');if(value==='skip')next.skippedPayments[date+'|'+p.key]='Manually excluded shared-route payout';else{delete next.skippedPayments[date+'|'+p.key];if(value)assign(next,value,p.key);}})}><option value="">Choose one route…</option>{draft.rows.filter(r=>r.include && r.date===date && r.candidates.includes(p.key)).map(r=><option key={r.id} value={r.id}>{r.routeNumber} · {r.billingContractor || r.originalContractor}{r.payee && r.payee!==p.key?' · replaces '+draft.people[r.payee]?.name:''}</option>)}<option value="skip">Do not pay · shared route / manual exclusion</option></select></div>)}</details>
                         {surveyPeople.length>0 && <details open><summary>Weekly $20 survey bonus · place once per person</summary><div className="weekly-billing-allocation"><label htmlFor="billing-survey-note">Note in both Notes columns</label><input id="billing-survey-note" value={draft.surveyNote} onChange={e=>mutate(next=>{next.surveyNote=e.target.value;})}/></div>{surveyPeople.map(p=><div className="weekly-billing-allocation" key={p.key}><label>{p.name} · $20</label><select aria-label={`${p.name} weekly survey route`} value={draft.surveyAllocations[p.key] || ''} onChange={e=>mutate(next=>{next.surveyAllocations[p.key]=e.target.value;})}><option value="">Choose one paid route…</option>{included.filter(r=>r.payee===p.key).map(r=><option value={r.id} key={r.id}>{WeeklyBilling.dateText(r.date)} · {r.routeNumber} · {r.billingContractor || r.originalContractor}</option>)}</select></div>)}</details>}
@@ -19592,11 +19622,11 @@ const WeeklyBillingFinalReconciliation = ({draft,sourceReport,restoreSource,expo
                         <div className="weekly-billing-toolbar"><button className={'weekly-billing-button '+(view==='routes'?'active':'')} onClick={()=>setView('routes')}>Edit routes</button><button className={'weekly-billing-button '+(view==='sheet'?'active':'')} onClick={()=>setView('sheet')}>Sheet preview</button><input className="weekly-billing-search" aria-label="Find billing routes" placeholder="Find route, contractor, driver or date…" value={filter} onChange={e=>setFilter(e.target.value)}/><button className="weekly-billing-button" onClick={()=>mutate(next=>{const id='manual-'+Date.now();next.rows.push({id,date:next.week.mondayStr,routeNumber:'',routeLabel:'Manual route',originalContractor:'',billingContractor:'',type:'',stops:null,mileage:null,exportRoute:'',include:true,payee:'',survey:null,onTime:null,completion:null,costAdjustment:null,rateAdjustment:null,internalNotes:'',notes:'',crew:[],candidates:[]});setDetails(id);setView('routes');})}>+ Add route</button></div>
                         <datalist id="weekly-billing-companies">{WeeklyBilling.companyNames(draft).map(name=><option key={name} value={name}/>)}</datalist>
                         {view==='routes'?<div className="weekly-billing-table-wrap"><table className="weekly-billing-route-table"><thead><tr>{['Use','Date / Truck','Billing contractor','Type','Stop','Miles','Bonus for','Survey','Ontime','Completion','Cost ADJ','Rate ADJ','Details'].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{shown.map(row=><React.Fragment key={row.id}><tr className={row.include?'':'excluded'}><td><input type="checkbox" checked={row.include} aria-label={`Include ${row.date} ${row.routeNumber}`} onChange={e=>edit(row.id,'include',e.target.checked)}/></td><td style={{minWidth:140}}>{row.id.startsWith('manual-')?<input type="date" value={row.date} min={draft.week.mondayStr} max={draft.week.sundayStr} onChange={e=>edit(row.id,'date',e.target.value)}/>:<small>{WeeklyBilling.dateText(row.date)}</small>}<input aria-label={`Truck ${row.date} ${row.routeNumber}`} value={row.routeNumber} onChange={e=>edit(row.id,'routeNumber',e.target.value.toUpperCase())}/><small>{row.routeLabel}</small></td><td style={{minWidth:240}}><input list="weekly-billing-companies" aria-label={`Contractor ${row.date} ${row.routeNumber}`} value={row.billingContractor} placeholder="Choose exact billing name" onChange={e=>edit(row.id,'billingContractor',e.target.value)}/><small>Dashboard: {row.originalContractor || 'Manual entry'}</small></td><td style={{minWidth:86}}><select aria-label={`Type ${row.date} ${row.routeNumber}`} value={row.type} onChange={e=>edit(row.id,'type',e.target.value)}><option value="">Choose…</option>{WeeklyBilling.types.map(t=><option key={t}>{t}</option>)}</select></td><td><input aria-label={`Stops ${row.date} ${row.routeNumber}`} type="number" min="0" step="1" value={format(row.stops)} onChange={e=>edit(row.id,'stops',e.target.value)}/></td><td><input aria-label={`Miles ${row.date} ${row.routeNumber}`} type="number" min="0" step="0.1" value={format(row.mileage)} onChange={e=>edit(row.id,'mileage',e.target.value)}/></td><td style={{minWidth:190}}><select aria-label={`Payee ${row.date} ${row.routeNumber}`} value={row.payee} onChange={e=>mutate(next=>assign(next,row.id,e.target.value))}><option value="">No bonus</option>{row.candidates.map(key=><option key={key} value={key}>{draft.people[key].name}</option>)}</select><small>{row.payee?'Saved daily: $'+(draft.people[row.payee]?.payments[row.date]?.amount || 0):row.crew.map(k=>draft.people[k]?.name).filter(Boolean).join(' / ')}</small></td>{[['survey','Survey',10],['onTime','Ontime',100],['completion','Completion',100]].map(([key,label,max])=><td key={key}><input aria-label={`${label} ${row.date} ${row.routeNumber}`} type="number" min="0" max={max} step="0.01" disabled={!row.payee} value={format(row[key])} onChange={e=>edit(row.id,key,e.target.value)}/></td>)}<td><input aria-label={`Cost adjustment ${row.date} ${row.routeNumber}`} type="number" step="0.01" value={format(row.costAdjustment)} placeholder="Blank" onChange={e=>edit(row.id,'costAdjustment',e.target.value)}/><small>{WeeklyBilling.allocationFor(draft,row).length?'+ $20 survey':''}{WeeklyBilling.deductionsFor(draft,row).length?' · '+WeeklyBilling.deductionTotal(WeeklyBilling.deductionsFor(draft,row)).toFixed(2)+' deductions':''}</small>{WeeklyBilling.values(draft,row,0)[13]!=null && <small>Export: {WeeklyBilling.values(draft,row,0)[13].toFixed(2)}</small>}</td><td><input aria-label={`Rate adjustment ${row.date} ${row.routeNumber}`} type="number" step="0.01" value={format(row.rateAdjustment)} placeholder="Blank" onChange={e=>edit(row.id,'rateAdjustment',e.target.value)}/>{WeeklyBilling.values(draft,row,0)[15]!=null && <small>Export: {WeeklyBilling.values(draft,row,0)[15].toFixed(2)}</small>}</td><td><button className="weekly-billing-button" onClick={()=>setDetails(details===row.id?'':row.id)}>{details===row.id?'Hide':'Edit notes'}</button></td></tr>{details===row.id && <tr><td colSpan="13"><div className="weekly-billing-row-details"><label>Route / destination override<input aria-label={`Destination ${row.date} ${row.routeNumber}`} value={row.exportRoute} onChange={e=>edit(row.id,'exportRoute',e.target.value)} placeholder="Optional; for billing rate exceptions"/></label><label>Internal Notes<textarea value={row.internalNotes} onChange={e=>edit(row.id,'internalNotes',e.target.value)}/><small>Export: {WeeklyBilling.values(draft,row,0)[26] || 'Blank'}</small></label><label>Notes (external)<textarea value={row.notes} onChange={e=>edit(row.id,'notes',e.target.value)}/><small>Export: {WeeklyBilling.values(draft,row,0)[27] || 'Blank'}</small></label></div></td></tr>}</React.Fragment>)}</tbody></table></div>:<><p style={{color:'#94a3b8',marginBottom:8}}>Upload rows in the updated column order. The download has one worksheet, with the column headers in the first row and plain numeric scores.</p><div className="weekly-billing-table-wrap"><table className="weekly-billing-sheet"><thead><tr>{BILLING_TEMPLATE.headers.map((h,i)=><th key={i}>{h}</th>)}</tr></thead><tbody>{included.filter(r=>shown.includes(r)).map((r,i)=><tr key={r.id}>{WeeklyBilling.values(draft,r,included.indexOf(r)).slice(0,BILLING_TEMPLATE.headers.length).map((v,j)=><td key={j}>{format(v)}</td>)}</tr>)}</tbody></table></div></>}
-                        {check.errors.length>0 && <details open className="weekly-billing-notice error"><summary>{check.errors.length} items to resolve before download</summary><ul className="weekly-billing-issues">{check.errors.map((error,i)=><li key={i}>{error}</li>)}</ul></details>}
+                        {!onFinalized && check.errors.length>0 && <details open className="weekly-billing-notice error"><summary>{check.errors.length} items to resolve before download</summary><ul className="weekly-billing-issues">{check.errors.map((error,i)=><li key={i}>{error}</li>)}</ul></details>}
                         {check.warnings.length>0 && <details className="weekly-billing-notice wait"><summary>{check.warnings.length} manual score adjustments to check</summary><ul className="weekly-billing-issues">{check.warnings.map((warning,i)=><li key={i}>{warning}</li>)}</ul></details>}
-                        {downloadError && <p role="alert" className="weekly-billing-notice error">{downloadError}</p>}{downloaded && <p role="status" className="weekly-billing-notice good">Excel download prepared. Review it before importing into your billing software.</p>}
+                        {!onFinalized && downloadError && <p role="alert" className="weekly-billing-notice error">{downloadError}</p>}{downloaded && <p role="status" className="weekly-billing-notice good">Excel download prepared. Review it before importing into your billing software.</p>}
                     </div>
-                    <div className="weekly-billing-footer"><p>Updated one-sheet format · Rates and fuel left for billing software. Closing discards route review edits; saved billing-name links remain, and your billing company list syncs across computers. Your dashboard records stay unchanged.</p><div className="weekly-billing-footer-actions"><button className="weekly-billing-button" onClick={onClose}>Close</button><button className="weekly-billing-button primary" onClick={download} disabled={busy || check.errors.length>0}>{busy?'Preparing…':'Download Excel'}</button></div></div>
+                    <div className="weekly-billing-footer"><p>{onFinalized?'Closing without confirming discards your route choices. Saved billing names remain available.':'Closing discards route edits. Saved billing names remain available. Downloading does not finalize bonuses.'}</p><div className="weekly-billing-footer-actions"><button className="weekly-billing-button" disabled={busy} onClick={onClose}>Close</button><button className="weekly-billing-button primary" onClick={download} disabled={busy || check.errors.length>0}>{busy?'Preparing…':'Download Excel'}</button></div></div>
                 </div>
             </div>,document.body);
         };
@@ -24574,7 +24604,7 @@ function LeadershipAccessPage(){
             const handleDownloadMorningReportScreenshot = () => downloadPanelScreenshot(morningReportScreenshotRef.current, `Morning-Report-${activeDate}.png`);
             const handleDownloadTeamAssignmentScreenshot = () => downloadPanelScreenshot(teamAssignmentScreenshotRef.current, `Team-Assignment-${activeDate}.png`);
             const handleDownloadMetricsScreenshot = () => downloadPanelScreenshot(metricsScreenshotRef.current, `Geodis-Metrics-${metricsSubTab.toUpperCase()}-${activeDate}.png`);
-            const openWeeklyBillingPreview = async (selectedReportDate) => {
+            const openWeeklyBillingPreview = async (selectedReportDate,approval=false) => {
                 if (billingLoading) return;
                 if(!accountCanAction(user,'bonus','export',accessProfile)){setBillingError('You do not have billing export permission.');return;}
                 if(typeof selectedReportDate!=='string' && ownerPolicyEnabled && (!ownerLocksReady||ownerIsSectionLocked('bonus',activeDate))){setBillingError('This billing week is locked. Unlock it in Settings → Data Management before preparing a changed export.');return;}
@@ -24602,6 +24632,7 @@ function LeadershipAccessPage(){
                     const records = dates.map((date,i) => ({...(snapshots[i+2].exists() ? snapshots[i+2].data() : {}),date}));
                     const bonuses = snapshots[1].exists() ? snapshots[1].data() : {drivers:{},hiddenDrivers:[],nameMappings:{},manualDrivers:[]};
                     const draft=buildLocationBonusDraft({week,reportDate,records,metrics,bonuses,masterLists,ready,area:locationName},ACTIVE_LOCATION);
+                    draft.forBonusApproval=approval===true && isOwnerAccount(user);
                     draft.billingNameStorageKey=WeeklyBilling.nameLinkStorageKey(appId,user.uid);
                     if(typeof selectedReportDate==='string' && ownerPolicyEnabled){
                         const lock=await getDoc(ownerRef('weekLocks',week.mondayStr));
@@ -28505,11 +28536,17 @@ function LeadershipAccessPage(){
                         ) : activeTab === 'bonus' ? (
                             <>
                             {isOwnerAccount(user) && <nav aria-label="Bonus views" className="flex flex-wrap gap-1 p-1 rounded-xl bg-slate-800 border border-slate-700 mb-4">
-                                {[['evaluation','Weekly evaluation'],['billing','Billing'],['finalized','Finalized'],['settlements','Settlements']].map(([pane,title])=>
-                                    <button type="button" key={pane} className={'rounded-lg px-3 py-2 text-sm font-semibold '+(bonusPane===pane?'bg-indigo-600 text-white':'text-slate-300 hover:bg-slate-700')} aria-pressed={bonusPane===pane} onClick={()=>setBonusPane(pane)}>{title}</button>)}
+                                {[['evaluation','Weekly evaluation'],['approval','Bonus approval'],['billing','Billing'],['finalized','Finalized'],['settlements','Settlements']].map(([pane,title])=>
+                                    <button type="button" key={pane} className={'rounded-lg px-3 py-2 text-sm font-semibold '+(bonusPane===pane?'bg-indigo-600 text-white':'text-slate-300 hover:bg-slate-700')} aria-pressed={bonusPane===pane} disabled={billingLoading} onClick={()=>{
+                                        if(bonusPane==='evaluation' && (pane==='approval'||pane==='billing')){
+                                            const viewed=getBonusWeekBoundaries(activeDate);
+                                            if(viewed.sundayStr<getChicagoDateKey())setFinalWeek(viewed.mondayStr);
+                                        }
+                                        setBonusPane(pane);
+                                    }}>{title}</button>)}
                             </nav>}
-                            {isOwnerAccount(user) && <OwnerBillingPanels key={user.uid+ACTIVE_LOCATION} location={locationContext.registry.names[ACTIVE_LOCATION]} pane={bonusPane} user={user} week={finalWeek} setWeek={setFinalWeek} revision={finalRevision} working={billingLoading} onReview={openWeeklyBillingPreview} billingError={billingError} companies={masterContractorOptions} catalog={masterLists.billingCompaniesForExport} />}
-                            <div hidden={['billing','finalized','settlements'].includes(bonusPane) && isOwnerAccount(user)}>
+                            {isOwnerAccount(user) && <OwnerBillingPanels key={user.uid+ACTIVE_LOCATION} location={locationContext.registry.names[ACTIVE_LOCATION]} pane={bonusPane} user={user} week={finalWeek} setWeek={setFinalWeek} revision={finalRevision} working={billingLoading} onApproval={()=>setBonusPane('approval')} onReview={openWeeklyBillingPreview} billingError={billingError} companies={masterContractorOptions} catalog={masterLists.billingCompaniesForExport} />}
+                            <div hidden={bonusPane!=='evaluation' && isOwnerAccount(user)}>
                             <div className={`bonus-darker-headers animate-in fade-in duration-500 ${isBonusFullscreen ? 'dashboard-fullscreen-panel fixed inset-0 z-[60] bg-slate-900 p-4 md:p-6 flex flex-col overflow-hidden' : 'relative'}`}>
                                 <div className="dashboard-mobile-toolbar shrink-0 flex justify-between items-center mb-6 bg-slate-800 p-4 rounded-xl border border-slate-700 shadow-lg">
                                     <div className="flex items-center gap-3">
@@ -28524,9 +28561,9 @@ function LeadershipAccessPage(){
                                         </div>
                                     </div>
                                     <div className="flex items-center gap-2">
-                                        <button onClick={openWeeklyBillingPreview} disabled={billingLoading} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 border border-slate-600 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50" title="Review and adjust the weekly billing sheet before downloading">
+                                        {!isOwnerAccount(user) && <button onClick={openWeeklyBillingPreview} disabled={billingLoading} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 border border-slate-600 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50" title="Review and adjust the weekly billing sheet before downloading">
                                             <FileText className="w-4 h-4" /> {billingLoading ? 'Loading billing…' : 'Preview billing'}
-                                        </button>
+                                        </button>}
                                         <button onClick={handleDownloadBonusScreenshot} className="p-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-300 hover:text-white border border-slate-600 transition-colors cursor-pointer" title="Download Bonus Screenshot">
                                             <Camera className="w-4 h-4" />
                                         </button>
@@ -28854,7 +28891,7 @@ function LeadershipAccessPage(){
                             </div>
                             
                             </div>
-                            {billingDraft && <WeeklyBillingPreview onFinalized={['billing','finalized'].includes(bonusPane) && isOwnerAccount(user) && finalWeek===billingDraft.week.mondayStr?()=>setFinalRevision(n=>n+1):null} initialDraft={billingDraft} weekLocked={billingDraft.payrollWeekLocked ?? (ownerPolicyEnabled&&(!ownerLocksReady||ownerIsSectionLocked('bonus',activeDate)))} billingCompanyCatalog={masterLists.billingCompaniesForExport} canEditCompanies={canManageRecords && settingsReady} saveCompanyCatalog={async (catalog,baseline)=>{const saved=await saveBillingCompanyCatalog({uid:user.uid,catalog,baseline,name:getSavedDisplayName(user)});if(auth.currentUser?.uid!==user.uid)throw new Error('Your account changed. Reopen billing.');setMasterLists(previous=>({...previous,billingCompaniesForExport:saved}));return saved;}} onClose={() => setBillingDraft(null)} />}
+                            {billingDraft && <WeeklyBillingPreview onFinalized={billingDraft.forBonusApproval && isOwnerAccount(user)?()=>{setFinalWeek(billingDraft.week.mondayStr);setFinalRevision(n=>n+1);setBonusPane('approval');}:null} initialDraft={billingDraft} weekLocked={billingDraft.payrollWeekLocked ?? (ownerPolicyEnabled&&(!ownerLocksReady||ownerIsSectionLocked('bonus',activeDate)))} billingCompanyCatalog={masterLists.billingCompaniesForExport} canEditCompanies={canManageRecords && settingsReady} saveCompanyCatalog={async (catalog,baseline)=>{const saved=await saveBillingCompanyCatalog({uid:user.uid,catalog,baseline,name:getSavedDisplayName(user)});if(auth.currentUser?.uid!==user.uid)throw new Error('Your account changed. Reopen billing.');setMasterLists(previous=>({...previous,billingCompaniesForExport:saved}));return saved;}} onClose={() => setBillingDraft(null)} />}
                             </>
                         ) : activeTab === 'office' ? (
 
