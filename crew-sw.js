@@ -30,10 +30,14 @@ self.addEventListener('push',event=>{
     if(p.kind==='teamPublished')body=date+[count(c.routes,'route'),count(c.drivers,'driver'),count(c.helpers,'helper')].join(', ');
     if(p.kind==='teamPending')body=date+c.waiting+(c.waiting===1?' reply':' replies')+' pending. Open My Team to follow up.';
   }
+  const {dispatchName,dispatchTime,...navigation}=p;
+  if(p.kind==='problemSeen' && typeof dispatchName==='string' && dispatchName && typeof dispatchTime==='string' && dispatchTime){
+    body='Dispatch · '+dispatchName+' · '+dispatchTime+'\nOpen My Day to read the reply.';
+  }
   // Apple requires a visible notification on every delivery, including foreground use.
   event.waitUntil(self.registration.showNotification(title,{
     body,icon:new URL('./app-icons/icon-192.png?v=route2',self.registration.scope).href,
-    tag:'fm-'+String(p.eventId||'update').slice(0,72),data:p.kind==='managerMessage'?{v:p.v,kind:p.kind,binding:p.binding,dateKey:p.dateKey,eventId:p.eventId,destination:p.destination,routeKey:p.routeKey}:p
+    tag:'fm-'+String(p.eventId||'update').slice(0,72),data:p.kind==='managerMessage'?{v:p.v,kind:p.kind,binding:p.binding,dateKey:p.dateKey,eventId:p.eventId,destination:p.destination,routeKey:p.routeKey}:navigation
   }));
 });
 self.addEventListener('notificationclick',event=>{
