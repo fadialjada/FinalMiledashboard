@@ -3,9 +3,13 @@
 const CACHE='final-mile-web-alerts-v1';
 const openKey=new URL('./.fm-notification-open',self.registration.scope).href;
 const messages={
+  managerMessage:['Manager message','Open Final Mile to read the message.'],
   assignment:['New route assignment','Open My Day to review and confirm.'],
   update:['Your assignment changed','Open My Day to see what changed.'],
   response:['Crew response','Open My Team to review the response.'],
+  declined:['Can’t make it','An assignment was declined. Open My Team to arrange coverage.'],
+  teamPublished:['Team assignments published','Open My Team to see your assignments.'],
+  teamPending:['Still awaiting confirmation','Open My Team to see who hasn’t replied.'],
   decision:['Replacement update','Open My Team to review the decision.'],
   problemSeen:['Dispatch replied','Open My Day to read the reply.'],
   payReady:['Weekly pay is ready','Open Final Mile to review Friday pay.'],
@@ -18,11 +22,18 @@ self.addEventListener('push',event=>{
   let p;
   try{p=event.data.json();}catch{}
   if(p?.v!==1||!Object.hasOwn(messages,p.kind)||!/^[a-f0-9]{64}$/.test(p.binding||''))p={};
-  const [title,body]=messages[p.kind]||['Final Mile','Open the app to see your update.'];
+  const [title,fallback]=messages[p.kind]||['Final Mile','Open the app to see your update.'];
+  const count=(n,label)=>n+' '+label+(n===1?'':'s');
+  const c=p.counts, date=/^\d{4}-\d\d-\d\d$/.test(p.dateKey)?p.dateKey+' · ':'';
+  let body=p.kind==='managerMessage'&&typeof p.message==='string'?p.message.slice(0,500):fallback;
+  if(c && [c.routes,c.drivers,c.helpers,c.waiting].every(n=>Number.isSafeInteger(n)&&n>=0)){
+    if(p.kind==='teamPublished')body=date+[count(c.routes,'route'),count(c.drivers,'driver'),count(c.helpers,'helper')].join(', ');
+    if(p.kind==='teamPending')body=date+c.waiting+(c.waiting===1?' reply':' replies')+' pending. Open My Team to follow up.';
+  }
   // Apple requires a visible notification on every delivery, including foreground use.
   event.waitUntil(self.registration.showNotification(title,{
-    body,icon:new URL('./app-icons/icon-192.png',self.registration.scope).href,
-    tag:'fm-'+String(p.eventId||'update').slice(0,72),data:p
+    body,icon:new URL('./app-icons/icon-192.png?v=route2',self.registration.scope).href,
+    tag:'fm-'+String(p.eventId||'update').slice(0,72),data:p.kind==='managerMessage'?{v:p.v,kind:p.kind,binding:p.binding,dateKey:p.dateKey,eventId:p.eventId,destination:p.destination,routeKey:p.routeKey}:p
   }));
 });
 self.addEventListener('notificationclick',event=>{
