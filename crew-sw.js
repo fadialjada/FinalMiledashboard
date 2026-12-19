@@ -12,6 +12,7 @@ const messages={
   teamPending:['Still awaiting confirmation','Open My Team to see who hasn’t replied.'],
   decision:['Replacement update','Open My Team to review the decision.'],
   problemSeen:['Dispatch replied','Open My Day to read the reply.'],
+  statementReady:['Company settlement ready','Open Final Mile to view your company’s weekly statement.'],
   payReady:['Weekly pay is ready','Open Final Mile to review Friday pay.'],
   payReminder:['Payment reminder','Open Final Mile to review outstanding payments.'],
   test:['Final Mile test','Notifications are working on this device.']
@@ -34,6 +35,12 @@ self.addEventListener('push',event=>{
   if(p.kind==='problemSeen' && typeof dispatchName==='string' && dispatchName && typeof dispatchTime==='string' && dispatchTime){
     body='Dispatch · '+dispatchName+' · '+dispatchTime+'\nOpen My Day to read the reply.';
   }
+  if(p.kind==='statementReady'){
+    event.waitUntil((async()=>{
+      const pages=await self.clients.matchAll({type:'window'});
+      for(const page of pages)if(page.url.startsWith(self.registration.scope))page.postMessage({type:'fm-statement-refresh'});
+    })().catch(()=>{}));
+  }
   // Apple requires a visible notification on every delivery, including foreground use.
   event.waitUntil(self.registration.showNotification(title,{
     body,icon:new URL('./app-icons/icon-192.png?v=route2',self.registration.scope).href,
@@ -45,7 +52,7 @@ self.addEventListener('notificationclick',event=>{
   const p=event.notification.data;
   event.waitUntil((async()=>{
     const scope=new URL(self.registration.scope);
-    if(p?.binding && ['day','team','pay'].includes(p.destination)){
+    if(p?.binding && ['day','team','pay','statement'].includes(p.destination)){
       try{
         const cache=await caches.open(CACHE);
         await cache.put(openKey,new Response(JSON.stringify({...p,clickedAt:Date.now()})));
