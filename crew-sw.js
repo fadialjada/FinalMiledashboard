@@ -29,7 +29,7 @@ self.addEventListener('push',event=>{
   let body=p.kind==='managerMessage'&&typeof p.message==='string'?p.message.slice(0,500):fallback;
   if(c && [c.routes,c.drivers,c.helpers,c.waiting].every(n=>Number.isSafeInteger(n)&&n>=0)){
     if(p.kind==='teamPublished')body=date+[count(c.routes,'route'),count(c.drivers,'driver'),count(c.helpers,'helper')].join(', ');
-    if(p.kind==='teamPending')body=date+c.waiting+(c.waiting===1?' reply':' replies')+' pending. Open My Team to follow up.';
+    if(p.kind==='teamPending')body=date+c.waiting+(c.waiting===1?' reply':' replies')+' pending. Call the crew members who haven’t confirmed.';
   }
   const {dispatchName,dispatchTime,...navigation}=p;
   if(p.kind==='problemSeen' && typeof dispatchName==='string' && dispatchName && typeof dispatchTime==='string' && dispatchTime){
