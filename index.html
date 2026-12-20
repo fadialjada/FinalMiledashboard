@@ -9021,6 +9021,94 @@ html:is([data-dashboard-theme="steel"],[data-dashboard-theme="stone"],[data-dash
 @media(max-width:600px) {.arc-settings-grid {grid-template-columns:repeat(2,minmax(0,1fr));}.arc-replay {min-height:44px;}}
 .overview-ring-legend {margin:0 0 18px;font-size:11px;color:var(--fmo-theme-muted,#bac6d8);}
 </style>
+<style id="fm-raised-routes">
+/* Route Table — view only. Keep the paste/edit grid and the other dashboard sections independent. */
+main.dashboard-main-content[data-route-view=raised]{max-width:1842px!important;width:100%;box-sizing:border-box}
+.fr-summary{font-variant-numeric:tabular-nums}
+html body [data-route-panel]:is([data-route-panel=raised],[data-route-panel=full]):not([data-dashboard-export-dark]){
+ background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important;min-width:0
+}
+#fm-route-grid{
+ --fr-page:var(--fmo-theme-page,#0c172a);--fr-fill:var(--fmo-theme-card,#101f37);--fr-hover:var(--fmo-theme-raised,#20354f);
+ --fr-head:var(--fmo-theme-header,#162e50);--fr-line:var(--fmo-theme-line,#38526d);--fr-ink:var(--fmo-theme-ink,#eff6ff);
+ --fr-sub:var(--fmo-theme-muted,#b6c7de);--fr-info:var(--fmo-theme-info,#92caff);--fr-ok:var(--fmo-theme-good,#84e3ab);
+ --fr-wait:var(--fmo-theme-warn,#efc56c);--fr-tint:var(--fmo-theme-infoBg,#173555);--fr-tint-ok:var(--fmo-theme-goodBg,#183e3b);
+ --fr-tint-wait:var(--fmo-theme-warnBg,#403324);--fr-gap:clamp(6px,.56vw,11px);
+ width:100%;min-width:0;color:var(--fr-ink);font-family:"Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;
+}
+html[data-dashboard-theme=grey] #fm-route-grid{--fr-page:#191a1c;--fr-fill:#26282b;--fr-head:#202225;--fr-hover:#333638;--fr-line:#434548;--fr-ink:#f4f6f8;--fr-sub:#b7bdc6;--fr-info:#8bc4ff;--fr-ok:#6dddb1;--fr-wait:#f8be67;--fr-tint:#303941;--fr-tint-ok:#263b33;--fr-tint-wait:#403629}
+#fm-route-grid :is(.fr-bar,.fr-tabs,.fr-tabs button,.fr-search,.fr-key,.fr-key>div,.fr-key span,.fr-foot){display:flex;align-items:center}
+#fm-route-grid :is(.fr-bar,.fr-key){justify-content:space-between;gap:10px 20px;flex-wrap:wrap}
+#fm-route-grid .fr-bar{margin:1px 0 10px}
+#fm-route-grid .fr-tabs{gap:4px clamp(13px,1.45vw,26px);flex-wrap:wrap}
+#fm-route-grid :is(.fr-tabs button,.fr-sort,.fr-foot button){appearance:none;background:transparent!important;box-shadow:none!important;color:inherit!important;cursor:pointer;border:0;border-radius:0;font:inherit;line-height:1.25}
+#fm-route-grid .fr-tabs button{gap:7px;font-size:13px;font-weight:600;padding:5px 0 7px;color:var(--fr-sub)!important;border-bottom:2px solid transparent!important}
+#fm-route-grid .fr-tabs button span{font-weight:650;font-size:12px;padding:3px 7px;border-radius:5px;background:var(--fr-hover);color:var(--fr-ink)}
+#fm-route-grid .fr-tabs button[aria-pressed=true]{border-bottom-color:var(--fr-info)!important}
+#fm-route-grid .fr-tabs button[aria-pressed=true] span{background:var(--fr-tint);color:var(--fr-info)}
+#fm-route-grid .fr-tabs button:is([aria-pressed=true],:hover),#fm-route-grid .fr-foot button,#fm-route-grid th:is([aria-sort],:hover) .fr-sort{color:var(--fr-info)!important}
+#fm-route-grid .fr-search{color:var(--fr-sub);gap:7px;background:var(--fr-fill);border:1px solid var(--fr-line)!important;border-radius:8px;padding:0 11px;max-width:100%;height:35px}
+#fm-route-grid .fr-search input{border:none!important;outline:none!important;box-shadow:none!important;background:transparent!important;font-size:13px;color:var(--fr-ink)!important;min-width:0;max-width:100%;width:205px;padding:5px 0}
+#fm-route-grid .fr-search input::placeholder{color:var(--fr-sub)!important;opacity:1}
+#fm-route-grid :is(.fr-search:focus-within,button:focus-visible,.fr-scroll:focus-visible){outline:2px solid var(--fr-info)!important;outline-offset:-2px}
+#fm-route-grid .fr-key{border:1px solid var(--fr-line)!important;background:var(--fr-head);border-radius:10px;padding:11px 16px;margin-bottom:5px}
+#fm-route-grid .fr-key>div{flex-wrap:wrap;gap:8px clamp(12px,1.1vw,22px)}
+#fm-route-grid .fr-key b{font-size:11px;letter-spacing:.085em;text-transform:uppercase;color:var(--fr-sub)}
+#fm-route-grid .fr-key span{gap:7px;color:var(--fr-ink);font-size:13px}
+#fm-route-grid .fr-key i{height:15px;width:4px;background:var(--edge);border-radius:4px}
+#fm-route-grid [data-edge=arrived]{--edge:var(--fr-ok)}
+#fm-route-grid [data-edge=eta]{--edge:var(--fr-info)}
+#fm-route-grid [data-edge=pending]{--edge:var(--fr-wait)}
+#fm-route-grid [data-glyph=confirmed]{color:var(--fr-ok)!important}
+#fm-route-grid [data-glyph=pending]{color:var(--fr-wait)!important}
+#fm-route-grid [data-glyph=draft]{color:var(--fr-info)!important}
+#fm-route-grid [data-glyph=declined]{color:var(--fmo-theme-bad,#ffaaa0)!important}
+#fm-route-grid [data-glyph=neutral]{color:var(--fr-sub)!important;opacity:.82}
+#fm-route-grid .fr-scroll{overflow:auto;max-height:max(300px,calc(100vh - 284px));scroll-padding-top:44px;scrollbar-color:var(--fr-line) var(--fr-page)}
+#fm-route-grid table{width:100%;min-width:1250px!important;table-layout:auto!important;border-spacing:0 6px!important;border-collapse:separate!important;background:transparent!important;color:var(--fr-ink)!important;font-size:clamp(12px,.77vw,14.5px)}
+#fm-route-grid table tr{background:transparent!important}
+#fm-route-grid thead{position:sticky;top:0;z-index:4;background:var(--fr-page)!important;box-shadow:0 4px 0 var(--fr-page),0 -8px 0 var(--fr-page)}
+#fm-route-grid table :is(td,th){width:auto!important;vertical-align:middle;padding:4px var(--fr-gap)!important;white-space:nowrap;text-align:center;font-family:inherit;line-height:1.25;box-sizing:border-box}
+#fm-route-grid table th{position:static!important;backdrop-filter:none!important;background:var(--fr-page)!important;border:0!important;color:var(--fr-sub)!important;height:33px;text-transform:none!important;font-size:12px!important;font-weight:600;letter-spacing:.035em}
+#fm-route-grid .fr-sort{position:relative;letter-spacing:inherit;display:block;text-align:inherit;min-height:26px;padding:0;width:100%;white-space:nowrap}
+#fm-route-grid th[aria-sort] .fr-sort:before{content:"";width:5px;height:5px;border:solid currentColor;border-width:1px 1px 0 0;position:absolute;right:-7px;top:46%;transform:rotate(-45deg)}
+#fm-route-grid th[aria-sort=descending] .fr-sort:before{transform:rotate(135deg);top:38%}
+#fm-route-grid tbody tr[data-edge]{cursor:pointer;--row-fill:var(--fr-fill)}
+#fm-route-grid tbody tr[data-edge=pending]{--row-fill:color-mix(in srgb,var(--fr-wait) 4%,var(--fr-fill))}
+#fm-route-grid tbody tr[data-edge]:is(:hover,:focus-within){--row-fill:var(--fr-hover)}
+#fm-route-grid tbody tr[data-edge]>td{height:clamp(40px,5.1vh,53px);background:var(--row-fill)!important;font-size:inherit!important;color:var(--fr-ink)!important;font-weight:550;border:0!important;border-block:1px solid var(--fr-line)!important}
+#fm-route-grid tbody td:first-child:not([colspan]){border-radius:9px 0 0 9px;border-left:4px solid var(--edge,var(--fr-line))!important;font-size:12px!important;color:var(--fr-sub)!important}
+#fm-route-grid tbody td:last-child:not([colspan]){border-radius:0 9px 9px 0;border-right:1px solid var(--fr-line)!important}
+#fm-route-grid tbody td[colspan]{padding:34px 10px!important;color:var(--fr-sub)!important}
+#fm-route-grid :is([data-field=route],[data-field=serviceUnit],[data-field=contractor],[data-field=driver],[data-field=helper]){text-align:left!important}
+#fm-route-grid :is([data-field=stops],[data-field=pcs],[data-field=cube],[data-field=mileage]){text-align:right!important}
+#fm-route-grid :is([data-field=driver],[data-field=helper]){width:11%!important}
+#fm-route-grid .ft-crew-cell .ft-name{justify-self:start}
+#fm-route-grid td[data-field=contractor]>div{justify-content:flex-start}
+#fm-route-grid td :is(.route-name-trigger,.font-medium){font:inherit!important;letter-spacing:normal;color:inherit!important}
+#fm-route-grid td .route-name-trigger:hover{color:var(--fr-info)!important}
+#fm-route-grid td[data-field=door]>span{font-size:1.12em!important;font-weight:720!important;color:var(--fr-ink)!important}
+#fm-route-grid td[data-field=route]>span{font-weight:650!important}
+#fm-route-grid td[data-field=serviceUnit]>span{display:inline-block;background:var(--fr-tint);border-radius:5px;padding:4px 7px;color:var(--fr-info)!important;font-size:.88em!important;font-weight:650!important}
+#fm-route-grid .ft-crew-cell[data-status=pending] .ft-name{color:var(--fr-wait)!important}
+#fm-route-grid td [data-indicator]{font-size:12px;line-height:16px;font-weight:650;gap:5px;display:flex;align-items:center;justify-content:center;margin:auto;color:var(--fr-ok)!important}
+#fm-route-grid td [data-indicator=none],#fm-route-grid td [data-has-eta=false]{color:var(--fr-sub)!important}
+#fm-route-grid td :is([data-indicator=good],[data-indicator=issue]){padding:3px 9px;width:fit-content;border:1px solid var(--fr-line)!important;border-radius:25px;background:var(--fr-tint-ok)}
+#fm-route-grid td [data-indicator=issue]{color:var(--fr-wait)!important;background:var(--fr-tint-wait);max-width:145px;white-space:normal;overflow-wrap:anywhere}
+#fm-route-grid td [data-indicator] svg{flex:none}
+#fm-route-grid td [data-has-eta=true]{font-weight:700;color:var(--fr-info)!important}
+#fm-route-grid tr[data-edge=arrived] [data-has-eta=true]{color:var(--fr-ok)!important}
+#fm-route-grid .fr-foot{gap:16px;margin:5px 3px;color:var(--fr-sub);font-size:12px;font-weight:600}
+[data-route-panel=full]>div:has(#fm-route-grid){min-height:0}
+[data-route-panel=full] #fm-route-grid{display:flex;flex-direction:column;height:100%;min-height:0}
+[data-route-panel=full] #fm-route-grid .fr-scroll{min-height:170px;max-height:none}
+[data-dashboard-export-dark] #fm-route-grid{--fr-page:#0c172a;--fr-fill:#101f37;--fr-ink:#eff6ff;--fr-sub:#b6c7de;--fr-line:#38526d;--fr-info:#92caff;--fr-wait:#efc56c;--fr-ok:#84e3ab;--fr-tint:#173555;--fr-tint-wait:#403324;--fr-tint-ok:#183e3b}
+[data-dashboard-export-dark] #fm-route-grid :is(tr[data-edge],tr[data-edge=pending]){--row-fill:var(--fr-fill)!important}
+[data-dashboard-export-dark] #fm-route-grid thead{position:static;box-shadow:none}
+@media(max-width:1500px){#fm-route-grid{--fr-gap:6px}#fm-route-grid table{font-size:12px}#fm-route-grid .fr-key span{font-size:12px}#fm-route-grid .fr-key>div{gap:7px 12px}}
+@media(max-width:780px){#fm-route-grid .fr-key{padding:10px}#fm-route-grid .fr-key b{flex-basis:100%}#fm-route-grid .fr-tabs{gap:3px 15px}#fm-route-grid .fr-tabs button{font-size:12px}#fm-route-grid .fr-search{width:100%}#fm-route-grid .fr-search input{width:100%}#fm-route-grid .fr-scroll{max-height:60vh}}
+@media print{#fm-route-grid :is(.fr-tools,.fr-foot){display:none}#fm-route-grid .fr-scroll{max-height:none;overflow:visible}#fm-route-grid thead{position:static}}
+</style>
 </head>
 <body class="balanced-picture-theme bg-slate-900 text-slate-100 font-sans antialiased overflow-x-hidden">
     <div id="root"></div>
@@ -18452,6 +18540,12 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
             const differentDay=d.toLocaleDateString('sv-SE',{timeZone:zone})!==date;
             return d.toLocaleString('en-US',{timeZone:zone,hour:'numeric',minute:'2-digit',...(differentDay?{month:'short',day:'numeric'}:{})});
         };
+        const CrewGlyph = ({kind}) => (<svg data-glyph={kind} viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="9" cy="9" r="7.4"/>
+                    {kind==='confirmed'?<path d="M5.5 9.4l2.2 2.2 4.8-5.2"/>:kind==='pending'?<path d="M9 4.8V9l3.2 1.8"/>:
+                        kind==='declined'?<path d="M6.4 6.4l5.2 5.2m0-5.2l-5.2 5.2"/>:kind==='draft'?<path d="M6 7h6M6 11h4"/>:
+                        kind==='unknown'?<path d="M9 5v4m0 3h.01"/>:<path d="M6 9h6"/>}
+                </svg>);
         const CrewReply = ({assignment,role,compact=false}) => {
             const answer=assignment?.replies?.[role];
             const {kind,label,detail,proposal}=answer||{kind:'unknown',label:assignment?.error?'Status unavailable':'Checking confirmation…'};
@@ -18459,12 +18553,7 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
             return <span className={compact?'ft-reply ft-icon':'ft-reply'} data-answer={kind} title={description}
                 data-panel-screenshot-ignore={compact?'true':undefined} data-dashboard-edit-ignore="true"
                 role={compact?'img':undefined} aria-label={compact?description:undefined}>
-                <svg viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <circle cx="9" cy="9" r="7.4"/>
-                    {kind==='confirmed'?<path d="M5.5 9.4l2.2 2.2 4.8-5.2"/>:kind==='pending'?<path d="M9 4.8V9l3.2 1.8"/>:
-                        kind==='declined'?<path d="M6.4 6.4l5.2 5.2m0-5.2l-5.2 5.2"/>:kind==='draft'?<path d="M6 7h6M6 11h4"/>:
-                        kind==='unknown'?<path d="M9 5v4m0 3h.01"/>:<path d="M6 9h6"/>}
-                </svg>
+                <CrewGlyph kind={kind}/>
                 {!compact&&label}
                 {proposal&&<span aria-label="Replacement pending">↔</span>}
             </span>;
@@ -18538,6 +18627,95 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
                     <>Attendance unavailable. <button type="button" className="ft-retry" onClick={retry}>Retry</button></>:
                     result?'As of '+tripClock(result.asOf,date):'Loading attendance…'}</span></div>
             </dialog>;
+        };
+        // A view over the original route rows. Edits, row numbers and exports retain dispatch order.
+        const routeLabels = {cnt:'#',stops:'Stops',mileage:'Miles',uniform:'Uniform',returned:'Returns',checkedIn:'Check in'};
+        const routeSequence = new Intl.Collator('en',{numeric:true,sensitivity:'base'});
+        const openRaisedRoute = event => {
+            if (event.defaultPrevented || !event.currentTarget.contains(event.target) ||
+                event.target.closest('button,a,input,textarea,select,label,summary,[role="button"],[contenteditable]') ||
+                window.getSelection()?.toString()) return;
+            event.currentTarget.querySelector('button.fm-trip-link')?.click();
+        };
+        const routeSummary = rows => {
+            const sum = key => rows.reduce((total,row)=>total+(Number(row[key])||0),0);
+            return rows.length+' '+(rows.length===1?'route':'routes')+' · '+sum('stops')+' stops · '+sum('pcs')+' pieces';
+        };
+        const RaisedRouteTable = ({rows,assignmentFor,editing,site,date,lists,children}) => {
+            const [query,setQuery]=useState('');
+            const [filter,setFilter]=useState('all');
+            const [sort,setSort]=useState(null);
+            const scroll=useRef(null);
+            useLayoutEffect(()=>{if(scroll.current)scroll.current.scrollTop=0;},[filter,query,sort]);
+            const records=rows.map((row,rowIndex)=>{
+                const assignment=assignmentFor(row);
+                if(editing)return {row,rowIndex,assignment};
+                const eta=routeCardETA(row,hosRosterId(row,lists)||assignment?.driverId);
+                const arrived=!!row.checkedIn;
+                const pending=!arrived && eta==null && ['driver','helper'].some(role=>row[role]&&assignment?.replies?.[role]?.kind==='pending');
+                return {row,rowIndex,assignment,eta,arrived,pending,issue:!row.uniform,
+                    edge:arrived?'arrived':pending?'pending':eta!=null?'eta':'none'};
+            });
+            if(editing)return children(records,null,null);
+            const tabs=[['all','All routes',()=>true],['pending','Pending reply',r=>r.pending],
+                        ['eta','ETA received',r=>r.eta!=null],['arrived','Checked in',r=>r.arrived],
+                        ['issue','Uniform issue',r=>r.issue]];
+            const q=query.trim().toLowerCase();
+            const matches=tabs.find(t=>t[0]===filter)[2];
+            const visible=records.filter(r=>matches(r)&&(!q||['door','serviceUnit','route','contractor','driver','helper']
+                .some(k=>String(r.row[k]??'').toLowerCase().includes(q))));
+            const sortBy=key=>setSort(prev=>prev?.key!==key?{key,dir:1}:prev.dir===1?{key,dir:-1}:null);
+            if(sort){
+                const value=({row,rowIndex,eta})=>{
+                    switch(sort.key){
+                        case 'cnt':return rowIndex;
+                        case 'returned':return routeReturnLabel(row);
+                        case 'hos':return routeHOS(row,site,date,lists).minutes;
+                        case 'timeOffDock':return eta;
+                        case 'uniform':case 'checkedIn':return Number(!!row[sort.key]);
+                        case 'cube':case 'mileage':case 'pcs':case 'stops':{
+                            const n=row[sort.key];
+                            return n!=null&&n!==''&&Number.isFinite(+n)?+n:n;
+                        }
+                        default:return row[sort.key];
+                    }
+                };
+                visible.forEach(item=>item.order=value(item));
+                visible.sort(({order:a},{order:b})=>{
+                    const blankA=a==null||a==='',blankB=b==null||b==='';
+                    if(blankA||blankB)return Number(blankA)-Number(blankB);
+                    return sort.dir*(typeof a==='number'&&typeof b==='number'?a-b:routeSequence.compare(a,b));
+                });
+            }
+            const keyItems=[['confirmed','Confirmed'],['pending','Pending'],['neutral','No confirmation required']];
+            const kinds=new Set(records.flatMap(r=>Object.values(r.assignment?.replies||{}).map(a=>a.kind)));
+            if(kinds.has('draft'))keyItems.push(['draft','Not published']);
+            if(kinds.has('declined'))keyItems.push(['declined','Declined']);
+            return <div id="fm-route-grid" className="fm-raised">
+                <div className="fr-tools" data-panel-screenshot-ignore="true" data-dashboard-edit-ignore="true">
+                    <div className="fr-bar">
+                        <div className="fr-tabs" role="group" aria-label="Filter routes">
+                            {tabs.map(([id,label,match])=><button type="button" key={id} aria-pressed={filter===id}
+                                onClick={()=>setFilter(id)}>{label}<span>{records.filter(match).length}</span></button>)}
+                        </div>
+                        <label className="fr-search">
+                            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+                            <input type="search" placeholder="Find route, door, or name" aria-label="Search routes" value={query} onChange={event=>setQuery(event.target.value)}/>
+                        </label>
+                    </div>
+                    <div className="fr-key" role="group" aria-label="Table legend">
+                        <div><b>Row edge</b><span><i data-edge="pending"/>Pending reply</span><span><i data-edge="eta"/>ETA received</span><span><i data-edge="arrived"/>Checked in</span></div>
+                        <div><b>Beside a name</b>{keyItems.map(([kind,label])=><span key={kind}><CrewGlyph kind={kind}/>{label}</span>)}</div>
+                    </div>
+                </div>
+                <div className="fr-scroll overflow-auto" ref={scroll} tabIndex={0} role="region" aria-label="Route table">
+                    {children(visible,sort,sortBy)}
+                </div>
+                {rows.length>0&&<div className="fr-foot" data-panel-screenshot-ignore="true" data-dashboard-edit-ignore="true">
+                    <span role="status">{visible.length} of {records.length} routes</span>
+                    {(filter!=='all'||query||sort)&&<button type="button" onClick={()=>{setFilter('all');setQuery('');setSort(null);}}>Reset view</button>}
+                </div>}
+            </div>;
         };
         const RouteDetailsLink = props => {
             const [open,setOpen]=useState(false);
@@ -27594,7 +27772,7 @@ function LeadershipAccessPage(){
                                 setReopenedArrival(old=>old?.id===row.id?null:old);
                             }}/> }
                     />}
-                    <main data-section={activeTab} style={activeTab === 'metrics' && metricsSubTab !== 'feedback' ? {maxWidth:'92rem'} : undefined} data-task-unread-count={taskNotifications.length} className="dashboard-main-content max-w-7xl mx-auto px-4 py-8">
+                    <main data-section={activeTab} data-route-view={activeTab==='routes'&&routesSubTab==='table'&&!isEditing?'raised':undefined} style={activeTab === 'metrics' && metricsSubTab !== 'feedback' ? {maxWidth:'92rem'} : undefined} data-task-unread-count={taskNotifications.length} className="dashboard-main-content max-w-7xl mx-auto px-4 py-8">
                         {recentDeletionNotice&&<div role="status" data-dashboard-edit-ignore="true" className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-indigo-700/50 bg-indigo-950/20 p-4 text-sm text-indigo-100"><span>{recentDeletionNotice}</span><button type="button" aria-label="Dismiss deletion message" onClick={()=>setRecentDeletionNotice('')}><X className="h-4 w-4"/></button></div>}
                         <RouteWindowReminderBar items={routeWindowItems} onOpen={openShiftNoteFromNotification} onHide={item=>saveShiftNoteReadState(Array.from(new Set([...shiftReadIdsRef.current,item.id])))}/>
                         {taskNotifications.length > 0 && !isTeamTasksOpen && <section data-team-task-alert data-html2canvas-ignore="true" data-dashboard-edit-ignore="true" role="status" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/35 bg-rose-950/20 p-4">
@@ -27951,7 +28129,7 @@ function LeadershipAccessPage(){
                                         <Route className="w-7 h-7 text-slate-100" />
                                         <div>
                                             <h2 className="text-lg font-black text-white">{routeHeading}</h2>
-                                            <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">Date: <span className="text-indigo-400">{displayDateString}</span></div>
+                                            <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">Date: <span className="text-indigo-400">{displayDateString}</span>{!isEditing&&routesSubTab==='table'&&<span className="fr-summary"> · {routeSummary(data.routeTable||[])}</span>}</div>
                                         </div>
                                     </div>
                                     <div className="flex flex-wrap items-center justify-end gap-3">
@@ -28071,7 +28249,7 @@ function LeadershipAccessPage(){
                                     </div>
                                 )}
 
-                                <div ref={routesScreenshotRef} className={`bg-slate-800 rounded-xl border border-slate-700 shadow-2xl relative ${isRoutesFullscreen ? 'flex-1 overflow-hidden flex flex-col' : 'overflow-hidden'}`}>
+                                <div ref={routesScreenshotRef} data-route-panel={isEditing?'edit':isRoutesFullscreen?'full':'raised'} className={`bg-slate-800 rounded-xl border border-slate-700 shadow-2xl relative ${isRoutesFullscreen ? 'flex-1 overflow-hidden flex flex-col' : 'overflow-hidden'}`}>
                                     {isEditing&&(data.routeTable||[]).length>0&&<div data-table-delete-toolbar="routes" data-panel-screenshot-ignore="true" data-dashboard-edit-ignore="true" className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-700 bg-slate-900/40 px-4 py-3">
                                         <span className="text-xs font-bold text-slate-300">Route table · {(data.routeTable||[]).length} rows</span>
                                         <button type="button" aria-label="Delete all routes" title="Delete the entire route table for this date" disabled={routeDeletionRowId!==null||recentDeletionBusy||!canDeleteTodayRows('routes')} onClick={()=>beginRecentDeletion('routes','routeTable',null,true)} className="inline-flex items-center gap-2 rounded-lg border border-rose-400/40 bg-rose-500/10 px-3 py-2 text-xs font-bold text-rose-300 hover:bg-rose-500/20 disabled:opacity-40"><Trash2 className="h-4 w-4"/>Delete table</button>
@@ -28089,12 +28267,13 @@ function LeadershipAccessPage(){
                                     <div className={`overflow-x-auto ${isRoutesFullscreen ? 'flex-1 overflow-y-auto' : ''}`}>
                                         <CrewStaffPanel auth={auth} uid={user?.uid} site={ACTIVE_LOCATION} date={activeDate} rows={data.routeTable}
                                             canEdit={canEditSection('routes')} editing={isEditing||isLoading}>
-                                        {assignmentFor=><table className="w-full text-center align-middle border-collapse min-w-[1200px]" style={{ backgroundColor: '#1e293b', color: '#f8fafc', borderCollapse: 'collapse', width: '100%' }}>
+                                        {assignmentFor=><RaisedRouteTable key={JSON.stringify([user?.uid,ACTIVE_LOCATION,activeDate,isEditing])} rows={data.routeTable||[]} assignmentFor={assignmentFor} editing={isEditing} site={ACTIVE_LOCATION} date={activeDate} lists={masterLists}>
+                                {(visible,sort,sortBy)=><table className="w-full text-center align-middle border-collapse min-w-[1200px]" style={{ backgroundColor: '#1e293b', color: '#f8fafc', borderCollapse: 'collapse', width: '100%' }}>
                                             <thead>
                                                 <tr className="bg-slate-900/80" style={{ backgroundColor: '#0f172a' }}>
                                                     {ROUTE_COLUMNS.map((col, idx) => (
-                                                        <th key={idx} className={`px-2 py-2 text-[9px] font-black uppercase text-slate-400 tracking-wider sticky top-0 bg-slate-900/90 backdrop-blur-sm ${col.width} whitespace-nowrap`} style={{ padding: '8px 8px', textAlign: 'center', borderBottom: '1px solid #334155', color: '#94a3b8' }}>
-                                                            {col.label}
+                                                        <th key={col.key} scope="col" data-field={col.key} aria-sort={sort?.key===col.key?(sort.dir===1?'ascending':'descending'):undefined} className={`px-2 py-2 text-[9px] font-black uppercase text-slate-400 tracking-wider sticky top-0 bg-slate-900/90 backdrop-blur-sm ${col.width} whitespace-nowrap`} style={{ padding: '8px 8px', textAlign: 'center', borderBottom: '1px solid #334155', color: '#94a3b8' }}>
+                                                            {isEditing?col.label:<button type="button" className="fr-sort" data-dashboard-edit-ignore="true" onClick={()=>sortBy(col.key)} title={'Sort by '+(routeLabels[col.key]||col.label)}>{routeLabels[col.key]||col.label}</button>}
                                                         </th>
                                                     ))}
                                             {!isEditing && <th scope="col" data-panel-screenshot-ignore="true" className="px-2 py-2 text-[9px] font-black uppercase tracking-wider sticky top-0 bg-slate-900/90 text-slate-400 whitespace-nowrap" style={{borderBottom:'1px solid #334155'}}>Details</th>}
@@ -28102,13 +28281,12 @@ function LeadershipAccessPage(){
                                                 </tr>
                                             </thead>
                                             <tbody className="divide-y divide-slate-700/50">
-                                                {(data.routeTable || []).length === 0 ? (
-                                                    <tr><td colSpan={ROUTE_COLUMNS.length + 1} className="py-12 text-center text-slate-500 text-sm font-bold uppercase tracking-widest italic">No routes added for this date.</td></tr>
+                                    {visible.length===0 ? (
+                                                    <tr><td colSpan={ROUTE_COLUMNS.length + 1} className="py-12 text-center text-slate-500 text-sm font-bold uppercase tracking-widest italic">{data.routeTable?.length?'No routes match this view.':'No routes added for this date.'}</td></tr>
                                                 ) : (
-                                                    (data.routeTable || []).map((row,rowIndex) => {
-                                                const assignment=assignmentFor(row);
+                                                    visible.map(({row,rowIndex,assignment,edge,eta}) => {
                                                 return (
-                                                        <tr key={row.id} className="hover:bg-slate-700/30 transition-colors group" style={{ backgroundColor: '#1e293b' }}>
+                                                        <tr key={row.id} data-edge={edge} onClick={isEditing||isLoading?undefined:openRaisedRoute} className="hover:bg-slate-700/30 transition-colors group" style={{ backgroundColor: '#1e293b' }}>
                                                             {ROUTE_COLUMNS.map((col, colIdx) => {
                                                                 const val = col.key==='cnt'?String(rowIndex+1):col.key==='returned' && !isEditing?routeReturnLabel(row):row[col.key];
                                                                 const listItems = ['drivers', 'helpers'].includes(col.list) ? routePeopleOptions[col.list] : (masterLists[col.list] || []);
@@ -28116,23 +28294,23 @@ function LeadershipAccessPage(){
                                                                 const cellProps = col.key === 'contractor' ? { isPreload: Boolean(preloadLinkForDay(row,activeDate)) } : {};
 
                                                                 return (
-                                                                    <td key={colIdx} className={`px-2 py-1 text-[10px] border-r border-slate-700/30 last:border-r-0 align-middle text-center ${col.width} ${col.noWrap ? 'whitespace-nowrap' : 'break-words'}`} style={{ padding: '4px 8px', borderBottom: '1px solid #334155', borderRight: '1px solid #334155', color: '#e2e8f0', whiteSpace: col.noWrap ? 'nowrap' : 'normal' }}>
+                                                                    <td key={colIdx} data-field={col.key} className={`px-2 py-1 text-[10px] border-r border-slate-700/30 last:border-r-0 align-middle text-center ${col.width} ${col.noWrap ? 'whitespace-nowrap' : 'break-words'}`} style={{ padding: '4px 8px', borderBottom: '1px solid #334155', borderRight: '1px solid #334155', color: '#e2e8f0', whiteSpace: col.noWrap ? 'nowrap' : 'normal' }}>
                                                                         <CellContent {...cellProps}>
                                                                         {!isEditing ? (
                                                                             col.type === 'checkbox' ? (
-                                                                                <div className="flex items-center justify-center gap-1.5" style={{ color: val ? '#10b981' : '#64748b', fontWeight: 'bold' }}>
+                                                                                <div className="flex items-center justify-center gap-1.5" data-indicator={val?'good':'none'} style={{ color: val ? '#10b981' : '#64748b', fontWeight: 'bold' }}>
                                                                                     {val ? <CheckCircle2 className="w-3 h-3" /> : <Minus className="w-3 h-3" />} <span>{val ? 'Yes' : 'No'}</span>
                                                                                 </div>
                                                                             ) : col.type === 'custom_uniform' ? (
-                                                                                <div className="flex items-center justify-center gap-1.5" style={{ color: row.uniform ? '#10b981' : '#f59e0b', fontWeight: 'bold' }}>
+                                                                                <div className="flex items-center justify-center gap-1.5" data-indicator={row.uniform?'yes':'issue'} style={{ color: row.uniform ? '#10b981' : '#f59e0b', fontWeight: 'bold' }}>
                                                                                     {row.uniform ? <CheckCircle2 className="w-3 h-3" /> : <AlertTriangle className="w-3 h-3" />}
                                                                                     <span>{row.uniform ? 'Yes' : (row.uniformNote || 'No')}</span>
                                                                                 </div>
                                                                             ) : col.type === 'time' ? (
-                                                                                <span className="font-medium text-slate-300">{formatTime(val) || '-'}</span>
+                                                                                <span data-has-eta={eta!=null}>{hosClock(eta)}</span>
                                                                             ) : (
                                                                                 col.key==='hos' ? <RouteHOSValue row={row} site={ACTIVE_LOCATION} date={activeDate} lists={masterLists}/> : (col.key==='driver'||col.key==='helper')&&!!val ? (
-                                                            <div className="ft-crew-cell">
+                                                            <div className="ft-crew-cell" data-status={assignment?.replies?.[col.key]?.kind}>
                                                                 <span className="ft-name"><RouteNameDetails col={col} value={val} masterLists={masterLists} row={row}/></span>
                                                                 <CrewReply assignment={assignment} role={col.key} compact/>
                                                             </div>
@@ -28177,6 +28355,7 @@ function LeadershipAccessPage(){
                                             )}
                                             </tbody>
                                         </table>}
+                                </RaisedRouteTable>}
                                         </CrewStaffPanel>
                                     </div>
                                 </div>
