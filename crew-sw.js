@@ -19,6 +19,29 @@ const messages={
 };
 self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()));
 self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
+// A report is evidence from this push subscription only. Never send receipt
+// capabilities to an open tab or derive a tap from navigation to My Day.
+async function reportAssignment(p,action){
+  const proof=p?.[action];
+  if(!['assignment','update'].includes(p?.kind)||p.destination!=='day'||
+      ![proof,p.eventId].every(x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x)))return;
+  try{
+    const sub=await self.registration.pushManager.getSubscription();
+    if(!sub)return;
+    const key=new TextEncoder().encode(JSON.stringify(['apple',sub.endpoint]));
+    const device=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',key)),
+      b=>b.toString(16).padStart(2,'0')).join('');
+    const mobile=/iPhone|iPod|Android.*Mobile/i.test(self.navigator.userAgent);
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+    try{
+      await fetch('https://us-central1-geodisfmpflu.cloudfunctions.net/crewRecordAlert',{
+        method:'POST',credentials:'omit',redirect:'error',signal:controller.signal,
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({data:{device,eventId:p.eventId,proof,action,mobile}})
+      });
+    }finally{clearTimeout(timer);}
+  }catch{/* A missing receipt leaves delivery unconfirmed. */}
+}
 self.addEventListener('push',event=>{
   let p;
   try{p=event.data.json();}catch{}
@@ -31,7 +54,7 @@ self.addEventListener('push',event=>{
     if(p.kind==='teamPublished')body=date+[count(c.routes,'route'),count(c.drivers,'driver'),count(c.helpers,'helper')].join(', ');
     if(p.kind==='teamPending')body=date+c.waiting+(c.waiting===1?' reply':' replies')+' pending. Call the crew members who haven’t confirmed.';
   }
-  const {dispatchName,dispatchTime,...navigation}=p;
+  const {dispatchName,dispatchTime,received,...navigation}=p;
   if(p.kind==='problemSeen' && typeof dispatchName==='string' && dispatchName && typeof dispatchTime==='string' && dispatchTime){
     body='Dispatch · '+dispatchName+' · '+dispatchTime+'\nOpen My Day to read the reply.';
   }
@@ -45,11 +68,12 @@ self.addEventListener('push',event=>{
   event.waitUntil(self.registration.showNotification(title,{
     body,icon:new URL('./app-icons/icon-192.png?v=route2',self.registration.scope).href,
     tag:'fm-'+String(p.eventId||'update').slice(0,72),data:p.kind==='managerMessage'?{v:p.v,kind:p.kind,binding:p.binding,dateKey:p.dateKey,eventId:p.eventId,destination:p.destination,routeKey:p.routeKey}:navigation
-  }));
+  }).then(()=>reportAssignment(p,'received')));
 });
 self.addEventListener('notificationclick',event=>{
   event.notification.close();
-  const p=event.notification.data;
+  const {opened,...p}=event.notification.data||{};
+  event.waitUntil(reportAssignment({...p,opened},'opened'));
   event.waitUntil((async()=>{
     const scope=new URL(self.registration.scope);
     if(p?.binding && ['day','team','pay','statement'].includes(p.destination)){

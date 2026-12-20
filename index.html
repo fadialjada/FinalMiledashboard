@@ -158,6 +158,13 @@
         .fm-trip .ft-person b{display:block;font-size:15px}
         .fm-trip .ft-person div:last-child{margin-left:auto;max-width:51%;text-align:right}
         .fm-trip .ft-person span:not(.ft-reply),.fm-trip .ft-muted{color:var(--fmo-theme-muted,#adc0da);font-size:12px}
+        .fm-trip .ft-who .ft-signal{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;line-height:1.4;margin-top:3px}
+        .fm-trip .ft-signal time{font-weight:600;font-variant-numeric:tabular-nums;color:var(--fmo-theme-text,inherit)}
+        .fm-trip .ft-signal::before{content:"";width:6px;height:6px;border:1px solid currentColor;border-radius:50%;flex:none;align-self:center}
+        .fm-trip .ft-signal[data-seen=true]::before{background:var(--fmo-theme-good,#57e0b7);border-color:transparent}
+        .fm-trip .ft-who .ft-answer{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 7px}
+        .fm-trip .ft-person+.ft-person{border-top:1px solid var(--fmo-theme-line,#2b3c55);padding-top:13px}
+        @media(max-width:500px){.fm-trip .ft-body .ft-person{flex-wrap:wrap;align-items:flex-start}.fm-trip .ft-body .ft-person>.ft-who{flex:1 0 100%}.fm-trip .ft-body .ft-person>div:last-child{margin:3px 0 0;text-align:left;max-width:100%;display:flex;align-items:baseline;gap:6px}}
         .fm-trip .ft-ok{color:var(--fmo-theme-good,#57e0b7)}
         .fm-trip .ft-dim{color:var(--fmo-theme-muted,#c3d0e5);font-weight:500}
         .fm-trip .ft-line{padding:11px 0;border-top:1px solid var(--fmo-theme-line,#2b3c55);font-size:13px}
@@ -18663,6 +18670,19 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
     if(compact)return <CrewReplyButton {...{kind,who,summary,detail,proposal,description}}>{glyph}{pending}</CrewReplyButton>;
     return <span className="ft-reply" data-answer={kind} title={description} data-dashboard-edit-ignore="true">{glyph}{label}{pending}</span>;
   };
+  const CrewAlertActivity = ({activity,date}) => {
+    if(!activity)return null;
+    const signal=(value,label,missing)=>{
+        const clock=tripClock(value,date);
+        return <span className="ft-signal" data-seen={!!clock}>
+            {clock?<>{label}<time dateTime={value}>{clock}</time></>:missing}
+        </span>;
+    };
+    return <>
+        {signal(activity.receivedAt,activity.mobile?'Received on phone':'Received on device','Delivery unconfirmed')}
+        {signal(activity.openedAt,'Alert opened','No tap recorded')}
+    </>;
+  };
   const RouteDetailsCard = ({row,site,date,lists,locationName,onClose,assignment}) => {
             const dialog=useRef(null);
             const result=assignment?.trip||assignment?.error ? assignment : null;
@@ -18715,8 +18735,11 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
                     {[[driver,'Driver',driverAt],[helper,'Helper',helperAt]].map(([name,role,time])=>
                         <div className="ft-person" key={role}><div className="ft-avatar" aria-hidden="true">{name.charAt(0).toUpperCase()||'–'}</div>
                             <div className="ft-who"><b>{name||'Unassigned'} <small> · {role}</small></b>
-                                <CrewReply assignment={assignment} role={role.toLowerCase()}/>
-                                {assignment.replies?.[role.toLowerCase()]?.detail&&<span className="ft-stamp">{assignment.replies[role.toLowerCase()].detail}</span>}
+                                {name&&assignment.replies?.[role.toLowerCase()]?.kind!=='draft'&&<CrewAlertActivity activity={assignment.trip?.alertActivity?.[role.toLowerCase()]} date={date}/>}
+                                <span className="ft-answer">
+                                    <CrewReply assignment={assignment} role={role.toLowerCase()}/>
+                                    {assignment.replies?.[role.toLowerCase()]?.detail&&<span className="ft-stamp">{assignment.replies[role.toLowerCase()].detail}</span>}
+                                </span>
                             </div>
                             <div><b className={time?'ft-ok':'ft-dim'}>{!name?'—':time||waiting||'No start recorded'}</b>
                                 <span>{role==='Driver'?'Driver start':'Helper start · Attendance only'}</span></div></div>)}
