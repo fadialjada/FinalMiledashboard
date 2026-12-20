@@ -15353,6 +15353,8 @@ const getPreloadArrivalAlerts = ({rows=[],notes=[],schedule={},dateKey,clock})=>
         };
         const dataReportValue = (value,type) => {
             if(value==null || value==='')return {value:null,type:'text'};
+            if(type==='eventStamp')return {value:hosStampSerial(value),type};
+            if(type==='eventDuration')return {value:value/86400,type};
             if(type==='cube'){
                 const number=dataReportNumber(roundRouteCube(value));return number==null?{value:String(value),type:'text'}:{value:number,type:Number.isInteger(number)?'cubeInteger':'cube'};
             }
@@ -15375,6 +15377,8 @@ const getPreloadArrivalAlerts = ({rows=[],notes=[],schedule={},dateKey,clock})=>
         const dataReportCsv = report => {
             const cell=value=>{let text=String(value??'');if(typeof value!=='number' && /^[\s\uFEFF]*[=+@-]/.test(text))text="'"+text;return '"'+text.replace(/"/g,'""')+'"';};
             return '\uFEFF'+[report.columns.map(column=>column.csvLabel || column.label),...report.rows.map(row=>row.map((value,index)=>{
+                if(report.columns[index].type==='eventStamp')return value==null?'':hosLocalStamp(value);
+                if(report.columns[index].type==='eventDuration')return value==null?'':hosElapsedText(value);
                 if(report.columns[index].type==='cube')return roundRouteCube(value);
                 if(report.columns[index].type==='duration')return formatRouteHOS(value);
                 if(report.percentSuffix && report.columns[index].type==='percent' && dataReportNumber(value)!=null)return String(dataReportNumber(value))+'%';
@@ -15387,6 +15391,7 @@ const getPreloadArrivalAlerts = ({rows=[],notes=[],schedule={},dateKey,clock})=>
             if(!report.columns.some(column=>['cube','duration'].includes(column.type)))return original;
             const map=JSON.parse(JSON.stringify(original.map));let styles=original.styles;
             const formats=[['cubeInteger','0'],['cube','0.0'],['duration','[h]:mm']];
+            if(report.columns.some(c=>c.type==='eventStamp'))formats.push(['eventStamp','mm/dd/yyyy h:mm:ss AM/PM'],['eventDuration','[h]:mm:ss']);
             const formatsTag=/<x:numFmts count="(\d+)">/.exec(styles),cellTag=/<x:cellXfs count="(\d+)">([\s\S]*?)<\/x:cellXfs>/.exec(styles);
             if(!formatsTag||!cellTag)throw new Error('The report number styles are unavailable.');
             const cells=cellTag[2].match(/<x:xf\b[^>]*\/>|<x:xf\b[\s\S]*?<\/x:xf>/g)||[];
@@ -15396,7 +15401,7 @@ const getPreloadArrivalAlerts = ({rows=[],notes=[],schedule={},dateKey,clock})=>
             styles=styles.replace(formatsTag[0],'<x:numFmts count="'+(Number(formatsTag[1])+formats.length)+'">').replace('</x:numFmts>',newFormats+'</x:numFmts>');
             const added=[];
             map.body.forEach((row,index)=>formats.forEach(([type],formatIndex)=>{
-                const base=cells[original.map.body[index][type==='duration'?'time':'decimal']];
+                const base=cells[original.map.body[index][type==='duration'||type==='eventDuration'?'time':type==='eventStamp'?'datetime':'decimal']];
                 row[type]=cells.length+added.length;
                 added.push(base.replace(/numFmtId="\d+"/,'numFmtId="'+(firstFormat+formatIndex)+'"'));
             }));
@@ -15440,17 +15445,25 @@ const getPreloadArrivalAlerts = ({rows=[],notes=[],schedule={},dateKey,clock})=>
         const DataExportFormat = ({value,onChange}) => <label className="inline-flex items-center gap-2 text-xs text-slate-400"><span>Format</span><select aria-label="Export format" value={value} onChange={event=>onChange(event.target.value)} className="rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5 text-sm font-medium text-slate-200 outline-none focus:border-indigo-400"><option value="xlsx">Excel (.xlsx)</option><option value="csv">CSV (.csv)</option></select></label>;
         const dataReportDates = (start,end) => start&&end?`Dates: ${start} to ${end}.`:start?`Dates: from ${start}.`:end?`Dates: through ${end}.`:'All saved dates.';
         const dataReportFilenameRange = (start,end) => start&&end?`${start}_to_${end}`:start?`from_${start}`:end?`through_${end}`:'All_Dates';
-        const routeDataReport = (records,{current=false,date='',start='',end='',site=ACTIVE_LOCATION,lists}={}) => {
+        const routeDataReport = (records,{current=false,date='',start='',end='',site=ACTIVE_LOCATION,lists,departures}={}) => {
             const names={cnt:'Count',door:'Door',serviceUnit:'Route number',route:'Route',contractor:'Contractor',driver:'Driver',helper:'Helper',stops:'Stops',pcs:'Pieces',cube:'Cube',hos:'HOS',mileage:'Mileage',uniform:'Uniform',timeOffDock:'ETA',returned:'Returned',checkedIn:'Checked in'};
             const numeric={cnt:'integer',stops:'integer',pcs:'integer',cube:'cube',hos:'duration',mileage:'decimal'};
             const routeColumns=ROUTE_COLUMNS.map(column=>({label:names[column.key]||column.label,csvLabel:column.label,type:column.type==='time'?'time':numeric[column.key]||'text',width:['contractor','driver','helper'].includes(column.key)?27:column.key==='route'?23:['serviceUnit','hos','timeOffDock'].includes(column.key)?18:14}));
             routeColumns.push({label:'HOS source',type:'text',width:29});
-            const columns=current?routeColumns:[{label:'Date',type:'date',width:16},...routeColumns];
+            const columns=current?routeColumns:[{label:'Date',type:'date',width:16},...routeColumns,...hosActualColumns];
+            const seen=new Set(),duplicates=new Set();
+            if(!current)for(const record of records)for(const row of record.routeTable||[]){
+                const key=hosTripKey(record.date,row.id);
+                if(seen.has(key))duplicates.add(key);
+                seen.add(key);
+            }
             const rows=records.flatMap(record=>(record.routeTable||[]).map((original,rowIndex)=>{
                 const route=normalizeRouteTablePrefixes([original])[0], hours=routeHOS(route,site,record.date,lists);
                 const values=ROUTE_COLUMNS.map(column=>column.key==='cnt'?String(rowIndex+1):column.type==='checkbox'?(route[column.key]?'Yes':'No'):column.type==='custom_uniform'?(route.uniform?'Yes':route.uniformNote||'No'):column.key==='cube'?roundRouteCube(route.cube)??'':column.key==='hos'?hosTimeText(hours.minutes):column.key==='returned'?routeReturnLabel(route):route[column.key]??'');
                 values.push(hours.source);
-                return current?values:[record.date,...values];
+                if(current)return values;
+                const times=duplicates.has(hosTripKey(record.date,route.id))?Array(6).fill(null):hosActuals(route,site,record.date,hours,departures);
+                return [record.date,...values,...times];
             }));
             return {title:current?'Routes':'Historical routes',sheetName:'Routes',context:current?`Route date: ${date}.`:dataReportDates(start,end),filename:'Final_Mile_Routes_'+(current?date:dataReportFilenameRange(start,end)),columns,rows,freezeColumns:current?3:4};
         };
@@ -18575,7 +18588,37 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
             return {minutes:null,source:etaText?'Check ETA':'Missing ETA',etaText,rosterId};
         };
         const hosTimeText = minutes => minutes==null?'':Math.floor(minutes/60)+':'+String(minutes%60).padStart(2,'0');
-        const hosDetails = (row,site,date,hours) => {
+        // Display only. Saved HOS and estimates still drive reports, edits and exports.
+        // Use the validated driver session, including after the browser wakes up.
+        function useLiveDriverMinutes(row,work) {
+            const start=work?.endedAt===null && !row.checkedIn && !row.driverArrivalRequestId
+                ? Date.parse(work.startedAt) : null;
+            const [,refresh]=useState(0);
+            useEffect(()=>{
+                if(start===null)return;
+                let timer;
+                const schedule=()=>{
+                    const age=Date.now()-start;
+                    timer=setTimeout(tick,age<0?Math.min(-age,60000):60000-age%60000);
+                };
+                function tick(){
+                    clearTimeout(timer);
+                    refresh(value=>value+1);
+                    schedule();
+                }
+                schedule();
+                document.addEventListener('visibilitychange',tick);
+                window.addEventListener('pageshow',tick);
+                return ()=>{
+                    clearTimeout(timer);
+                    document.removeEventListener('visibilitychange',tick);
+                    window.removeEventListener('pageshow',tick);
+                };
+            },[start]);
+            const age=start===null?-1:Date.now()-start;
+            return age>=0?Math.floor(age/60000):null;
+        }
+        const hosDetails = (row,site,date,hours,live) => {
             const work=hosSession(row,site,date,hours.rosterId), reported=hosReportedAt(row,work,hours.rosterId);
             const clock=instant=>new Intl.DateTimeFormat('en-US',{timeZone:ACTIVE_LOCATION_TIME_ZONE,month:'short',day:'numeric',year:'numeric',
                 hour:'numeric',minute:'2-digit',second:'2-digit',timeZoneName:'short'}).format(new Date(instant));
@@ -18590,13 +18633,17 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
             }
             else if (work?.endedAt && row.checkedIn===true && work.endedAt!==reported) lines.push([reported?'Corrected return':'Effective return',clock(work.endedAt)]);
             else if (work && !row.checkedIn) lines.push(['Return',reported?'Cleared by dispatch':'Awaiting return']);
+            if(live!=null)lines.push(['Live driver HOS',hosDuration(live)]);
             if (!lines.length) lines.push(['Driver taps','Unavailable']);
             return {type:'hos',role:row.serviceUnit || row.route,name:'Route HOS',lines,source:hours.source+(hours.minutes==null?'':' · '+hosTimeText(hours.minutes))};
         };
         const RouteHOSValue = ({row,site,date,lists,editing=false}) => {
             const hours=routeHOS(row,site,date,lists);
-            const details=useMemo(()=>hosDetails(row,site,date,hours),[row,site,date,hours.rosterId,hours.source]);
-            const value=<span className="whitespace-nowrap tabular-nums">{hours.minutes==null?'—':hosTimeText(hours.minutes)}{hours.minutes!=null && hours.recorded && <span className="text-[9px] text-slate-400"> Actual</span>}</span>;
+            const live=useLiveDriverMinutes(row,hosSession(row,site,date,hours.rosterId));
+            const details=useMemo(()=>hosDetails(row,site,date,hours,live),[row,site,date,hours.rosterId,hours.source,hours.minutes,live]);
+            const value=live!==null?<span className="inline-flex flex-col items-center tabular-nums whitespace-nowrap" data-hos-live="">
+                <span>{hosDuration(live)}</span><span className="text-[10px] font-bold leading-tight" style={{color:'var(--fmo-theme-good,#57e0b7)'}}>Live</span>
+            </span>:<span className="whitespace-nowrap tabular-nums">{hours.minutes==null?'—':hosTimeText(hours.minutes)}{hours.minutes!=null && hours.recorded && <span className="text-[9px] text-slate-400"> Actual</span>}</span>;
             if (editing) return <><span data-panel-screenshot-ignore="true"><RouteNameDetails detailsOverride={details} value="ⓘ"/></span><span className="hidden" data-panel-screenshot-only="true" data-panel-screenshot-display="inline">{value}</span></>;
             return <RouteNameDetails detailsOverride={details} value={value}/>;
         };
@@ -18696,6 +18743,7 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
             },[]);
             const hours=routeHOS(row,site,date,lists);
             const work=hosSession(row,site,date,hours.rosterId);
+            const live=useLiveDriverMinutes(row,work);
             const times=assignment.trip ? assignment : null;
             const driverAt=tripClock(work?.startedAt || times?.driverAt,date);
             const helperAt=tripClock(times?.helperAt,date);
@@ -18712,7 +18760,7 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
             const waiting=result?.error?'Unavailable':!result?'Loading…':'';
             const progress=complete?'Route completed':left?'On the road':summary?summary:driverAt?'Preparing route':waiting?'Route details':
                 !row.driver?'Awaiting assignment':date>new Date().toLocaleDateString('sv-SE',{timeZone:ACTIVE_LOCATION_TIME_ZONE})?'Scheduled':'Awaiting driver start';
-            const duration=hours.minutes==null?'Unavailable':hosDuration(hours.minutes)+(hours.recorded?' recorded':hours.etaMinutes!=null?' estimated':' planned');
+            const duration=live!==null?hosDuration(live)+' · Live':hours.minutes==null?'Unavailable':hosDuration(hours.minutes)+(hours.recorded?' recorded':hours.etaMinutes!=null?' estimated':' planned');
             const driver=routeRosterDisplayName(row.driver),helper=routeRosterDisplayName(row.helper);
             const title=[row.serviceUnit,row.route].filter(Boolean).join(' · ')||'Route details';
             const shortDate=new Date(date+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'});
@@ -18749,8 +18797,9 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
                     <div className="ft-line"><span>{helper?'Left warehouse · Both':'Left warehouse'}</span><strong>{left||waiting||'Not recorded'}</strong></div>
                     <div className="ft-line"><span>Return ETA</span><strong>{eta==null?'Not sent':hosClock(eta)}</strong></div>
                     <div className="ft-line" data-returned={!!row.checkedIn}><span>Warehouse return</span><strong>{returned}</strong></div>
-                    <div className="ft-hours"><div className="ft-row"><strong>Driver HOS</strong><b>{duration}</b></div>
-                        <p>{hours.recorded?hours.source:driverAt?'Driver started at '+driverAt+'. Helper attendance is separate.':
+                    <div className="ft-hours"><div className="ft-row"><strong>Driver HOS</strong><b className={live!==null?'ft-ok':undefined}>{duration}</b></div>
+                        <p>{live!==null?'Driver started at '+driverAt+'.'+(hours.recorded?' Dispatch record · '+hosDuration(hours.minutes):hours.source==='Estimated · plan'?' Planned · '+hosDuration(hours.minutes):''):
+                            hours.recorded?hours.source:driverAt?'Driver started at '+driverAt+'. Helper attendance is separate.':
                             driver?'Actual hours begin with '+driver.split(' ')[0]+'’s verified start.':'Only the driver’s time counts toward HOS.'}</p></div>
                     {assignment.manager}
                 </div>
@@ -18865,6 +18914,71 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
             </>;
         };
 
+        const hosActualColumns=[
+            ...['Driver start','Left warehouse','Warehouse return'].map(label=>({label:label+' (local)',type:'eventStamp',width:33})),
+            ...['Time at warehouse','Time on road','Start to return'].map(label=>({label,type:'eventDuration',width:23}))
+        ];
+        const hosTripKey=(date,id)=>JSON.stringify([date,String(id)]);
+        const hosLocalStamp=iso=>new Date(iso).toLocaleString('sv-SE',{timeZone:ACTIVE_LOCATION_TIME_ZONE,
+            year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+        const hosStampSerial=iso=>Date.parse(hosLocalStamp(iso).replace(' ','T')+'Z')/86400000+25569;
+        const hosElapsedText=seconds=>[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60]
+            .map((part,i)=>i?String(part).padStart(2,'0'):part).join(':');
+        // Only validated actuals enter these columns. Durations use instants, even
+        // across a local date or daylight-saving change. Keep the original HOS totals.
+        function hosActuals(row,site,date,hours,departures){
+            const id=hours.rosterId;
+            if(!id||row.driverAssignmentNeedsReview)return Array(6).fill(null);
+            const work=hosSession(row,site,date,id);
+            if(row.driverRouteWork&&!work)return Array(6).fill(null);
+            const start=work?.startedAt||null;
+            const returned=row.checkedIn===true&&!row.driverArrivalRequestId;
+            const end=returned&&work?.endedAt ? work.endedAt :
+                returned&&!work&&row.driverArrivalRosterId===id&&hosInstant(row.driverArrivedAt)?row.driverArrivedAt:null;
+            const tap=departures?.get(hosTripKey(date,row.id));
+            const helperOK=tap && (row.helperRosterId?String(row.helperRosterId)===tap.helperId:
+                hosNormalize(row.helper)===hosNormalize(tap.helperName));
+            const left=helperOK && tap.driverId===id && hosInstant(tap.at) &&
+                (!start||tap.at>=start) && (!end||tap.at<=end) ? tap.at:null;
+            const seconds=(a,b)=>a&&b&&b>=a?Math.floor(Date.parse(b)/1000)-Math.floor(Date.parse(a)/1000):null;
+            return [start,left,end,seconds(start,left),seconds(left,end),seconds(start,end)];
+        }
+        async function hosReadDepartures(site,days){
+            const account=auth.currentUser,results=new Map();
+            const check=()=>{
+                if(!account||account!==auth.currentUser||site!==ACTIVE_LOCATION)throw new Error('The signed-in user or warehouse changed.');
+                requireSectionAction('history','export');
+            };
+            check();
+            const dates=[...new Set(days.filter(d=>hosDateKey(d)))];
+            if(!dates.length)return results;
+            // Preserve existing history downloads for accounts without access to crew records.
+            if(!accountCanAction(account,'routes','view')){
+                results.restricted=true;
+                return results;
+            }
+            const sdk=await loadDashboardFunctions();
+            const call=sdk.httpsCallable(sdk.getFunctions(app,'us-central1'),'crewGetBoard');
+            for(let i=0;i<dates.length;i+=14){
+                check();
+                const batch=dates.slice(i,i+14);
+                let data;
+                try{({data}=await call({scope:'historyDepartures',site,dates:batch}));}
+                catch(error){
+                    check();
+                    if(!['functions/permission-denied','permission-denied'].includes(error?.code))throw error;
+                    results.clear();results.restricted=true;return results;
+                }
+                check();
+                if(data?.site!==site||!Array.isArray(data.departures))throw new Error('Could not verify warehouse departures.');
+                for(const item of data.departures){
+                    if(!batch.includes(item.date)||!portalSegment(item.routeId))continue;
+                    const key=hosTripKey(item.date,item.routeId);
+                    results.set(key,results.has(key)?null:item);
+                }
+            }
+            return results;
+        }
         const hosBuildRows = (records,site,lists) => {
             const rows=(Array.isArray(records)?records:[]).flatMap(record => {
                 const date = hosDateKey(record?.date);
@@ -18875,7 +18989,7 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
                     const driver=String(route.driver || '').trim(), id=String(route.id ?? '');
                     const work=hosSession(route,site,date,hours.rosterId), fromEta=hours.source==='Estimated · ETA';
                     const localClock=instant=>hosEtaMinutes(taskDueInput(instant).slice(-5));
-                    return [{...hours,date,id,key:JSON.stringify([date,id,index]),driver,routeNumber:String(route.serviceUnit || route.route || '').trim(),
+                    return [{...hours,date,id,sourceRow:route,site,key:JSON.stringify([date,id,index]),driver,routeNumber:String(route.serviceUnit || route.route || '').trim(),
                         routeName:String(route.route || '').trim(),contractor:String(route.contractor || '').trim(),
                         startMinutes:fromEta?330:work?localClock(work.startedAt):null,
                         endMinutes:fromEta?hours.etaMinutes:work?.endedAt && route.checkedIn===true && !route.driverArrivalRequestId?localClock(work.endedAt):null}];
@@ -18933,20 +19047,33 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
             for(const part of [...parts,...directory,end]){output.set(part,cursor);cursor+=part.length;}
             return output;
         };
-        const hosWorkbook = (rows,filters) => {
+        const hosExportHeaders=['Date','Route number','Driver','Contractor','Start','End / ETA','Route hours','Decimal hours','Source / totals'];
+        const hosExportSource=row=>row.source+(row.excluded?' · Excluded: '+row.excluded:'');
+        const hosExportTimes=(row,departures)=>row.sourceRow&&row.excluded!=='Duplicate route ID'?
+            hosActuals(row.sourceRow,row.site,row.date,row,departures):Array(6).fill(null);
+        const hosExportCsv=(rows,departures)=>dataReportCsv({
+            columns:[...hosExportHeaders.map(label=>({label})),...hosActualColumns],
+            rows:rows.map(row=>[row.date,row.routeNumber,row.driver||'Missing driver',row.contractor,
+                row.startMinutes==null?'':hosClock(row.startMinutes),row.endMinutes==null?'':hosClock(row.endMinutes),
+                hosTimeText(row.minutes),row.minutes==null?'':Number((row.minutes/60).toFixed(2)),hosExportSource(row),
+                ...hosExportTimes(row,departures)])
+        });
+        const hosWorkbook = (rows,filters,departures) => {
             const summary=hosSummarize(rows),x=hosEscapeXml;
             const cell=(column,row,value,style=0)=>value==null?'':typeof value==='number'?`<c r="${column}${row}" s="${style}"><v>${value}</v></c>`:`<c r="${column}${row}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${x(value)}</t></is></c>`;
             const textRow=(row,text,style=0)=>`<row r="${row}">${cell('A',row,text,style)}</row>`;
             let sheet=textRow(1,'Operational route hours (HOS)',1)+textRow(2,'Recorded route time and estimates · '+locationClockLabel()+' time')
                 +textRow(3,`Dates: ${filters.from} to ${filters.to} | Driver: ${filters.driver||'All'} | Route: ${filters.route||'All'} | Contractor: ${filters.contractor||'All'}`)
                 +textRow(4,'ETA estimates use 5:30 AM. Duplicate routes and shared ETA starts are excluded from totals.');
-            const headers=['Date','Route number','Driver','Contractor','Start','End / ETA','Route hours','Decimal hours','Source / totals'];
+            const headers=[...hosExportHeaders,...hosActualColumns.map(c=>c.label)];
             const time=(column,n,minutes,style)=>cell(column,n,minutes==null?null:minutes/1440,style);
             sheet+=`<row r="6">${headers.map((label,index)=>cell(String.fromCharCode(65+index),6,label,1)).join('')}</row>`;
             rows.forEach((row,index)=>{
-                const n=index+7, source=row.source+(row.excluded?' · Excluded: '+row.excluded:'');
+                const n=index+7,source=hosExportSource(row);
+                const actual=hosExportTimes(row,departures).map((value,i)=>cell('JKLMNO'[i],n,
+                    value==null?null:i<3?hosStampSerial(value):value/86400,i<3?5:6));
                 sheet+=`<row r="${n}">${[cell('A',n,row.date),cell('B',n,row.routeNumber),cell('C',n,row.driver||'Missing driver'),cell('D',n,row.contractor),
-                    time('E',n,row.startMinutes,2),time('F',n,row.endMinutes,2),time('G',n,row.minutes,3),cell('H',n,row.minutes==null?null:row.minutes/60,4),cell('I',n,source)].join('')}</row>`;
+                    time('E',n,row.startMinutes,2),time('F',n,row.endMinutes,2),time('G',n,row.minutes,3),cell('H',n,row.minutes==null?null:row.minutes/60,4),cell('I',n,source),...actual].join('')}</row>`;
             });
             const totalRow=rows.length+9;
             for (const [i,field] of ['recorded','estimated'].entries()) {
@@ -18962,11 +19089,12 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
                 '_rels/.rels':xml+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
                 'xl/workbook.xml':xml+'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="HOS" sheetId="1" r:id="rId1"/></sheets></workbook>',
                 'xl/_rels/workbook.xml.rels':xml+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',
-                'xl/styles.xml':xml+'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="3"><numFmt numFmtId="164" formatCode="h:mm AM/PM"/><numFmt numFmtId="165" formatCode="[h]:mm"/><numFmt numFmtId="166" formatCode="0.00"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF334155"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFill="1" applyFont="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
-                'xl/worksheets/sheet1.xml':xml+`<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="6" topLeftCell="A7" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="15" customWidth="1"/><col min="2" max="2" width="20" customWidth="1"/><col min="3" max="4" width="27" customWidth="1"/><col min="5" max="6" width="14" customWidth="1"/><col min="7" max="8" width="19" customWidth="1"/><col min="9" max="9" width="48" customWidth="1"/></cols><sheetData>${sheet}</sheetData>${rows.length?`<autoFilter ref="A6:I${rows.length+6}"/>`:''}<mergeCells count="4">${[1,2,3,4].map(row=>`<mergeCell ref="A${row}:I${row}"/>`).join('')}</mergeCells></worksheet>`
+                'xl/styles.xml':xml+'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="5"><numFmt numFmtId="164" formatCode="h:mm AM/PM"/><numFmt numFmtId="165" formatCode="[h]:mm"/><numFmt numFmtId="166" formatCode="0.00"/><numFmt numFmtId="167" formatCode="mm/dd/yyyy h:mm:ss AM/PM"/><numFmt numFmtId="168" formatCode="[h]:mm:ss"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF334155"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFill="1" applyFont="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="167" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="168" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
+                'xl/worksheets/sheet1.xml':xml+`<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="6" topLeftCell="A7" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="15" customWidth="1"/><col min="2" max="2" width="20" customWidth="1"/><col min="3" max="4" width="27" customWidth="1"/><col min="5" max="6" width="14" customWidth="1"/><col min="7" max="8" width="19" customWidth="1"/><col min="9" max="9" width="48" customWidth="1"/><col min="10" max="12" width="33" customWidth="1"/><col min="13" max="15" width="23" customWidth="1"/></cols><sheetData>${sheet}</sheetData>${rows.length?`<autoFilter ref="A6:O${rows.length+6}"/>`:''}<mergeCells count="4">${[1,2,3,4].map(row=>`<mergeCell ref="A${row}:O${row}"/>`).join('')}</mergeCells></worksheet>`
             });
         };
         const HoursOfServicePanel = ({records,loaded,today,site,lists}) => {
+            const [fileFormat,setFileFormat]=React.useState('xlsx'),[exporting,setExporting]=React.useState(false);
             const [filters,setFilters]=React.useState(()=>({...hosWeek(today),driver:'',route:'',contractor:''}));
             const [exportError,setExportError]=React.useState('');
             const allRows=React.useMemo(()=>hosBuildRows(records,site,lists),[records,site,lists]);
@@ -18978,18 +19106,24 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
             const range=value=>setFilters(previous=>({...previous,...value}));
             const field='w-full min-w-0 bg-slate-900 border border-slate-600 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-200 outline-none focus:border-indigo-400 [color-scheme:dark]';
             const shortcut='px-3 py-2 rounded-lg text-xs font-semibold border border-slate-600 text-slate-300 hover:bg-slate-700 transition-colors cursor-pointer';
-            const exportReport=()=>{
-                setExportError('');
+            const exportReport=async()=>{
+                if(exporting||!rows.length||!valid)return;
+                setExporting(true);setExportError('');
                 try {
-                    const blob=new Blob([hosWorkbook(rows,filters)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),url=URL.createObjectURL(blob),link=document.createElement('a');
-                    link.href=url;link.download=`HOS_${filters.from}_to_${filters.to}.xlsx`;document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
-                }catch(_){setExportError('The report could not be exported. Please try again.');}
+                    const departures=await hosReadDepartures(site,rows.map(r=>r.date));
+                    if(departures.restricted)setExportError('Warehouse departure times require access to crew records. The export leaves these fields blank.');
+                    const csv=fileFormat==='csv';
+                    const blob=new Blob([csv?hosExportCsv(rows,departures):hosWorkbook(rows,filters,departures)],{type:csv?'text/csv;charset=utf-8':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),url=URL.createObjectURL(blob),link=document.createElement('a');
+                    link.href=url;link.download='HOS_'+filters.from+'_to_'+filters.to+'.'+fileFormat;document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+                }catch(error){setExportError(error.message||'The report could not be exported. Please try again.');}
+                finally{setExporting(false);}
             };
             return <section aria-label="Hours of Service (HOS)" className="space-y-5">
                 <div className="bg-slate-800 border border-slate-700 rounded-2xl p-5 md:p-6">
                     <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
                         <div><h3 className="text-lg font-semibold text-white">Hours of Service <span className="text-indigo-300">(HOS)</span></h3><p className="text-xs text-slate-400 mt-1.5 leading-relaxed">Operational route hours · {locationClockLabel()} time</p></div>
-                        <button type="button" onClick={exportReport} disabled={!valid||!rows.length} className="dashboard-data-export inline-flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-300 cursor-pointer"><Download className="h-4 w-4 shrink-0" /> Export Excel</button>
+                        <div className="flex flex-wrap items-center gap-2"><DataExportFormat value={fileFormat} onChange={setFileFormat}/>
+                        <button type="button" onClick={exportReport} disabled={exporting||!valid||!rows.length} className="dashboard-data-export inline-flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-300 cursor-pointer"><Download className="h-4 w-4 shrink-0" /> {exporting?'Preparing…':fileFormat==='csv'?'Export CSV':'Export Excel'}</button></div>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
                         <label className="block text-xs font-medium text-slate-400 space-y-2"><span>Driver</span><input aria-label="HOS Driver" type="search" list="hos-driver-options" placeholder="Search driver" className={field} value={filters.driver} onChange={event=>update('driver',event.target.value)}/><datalist id="hos-driver-options">{options('driver').map(name=><option key={name} value={name}/>)}</datalist></label>
@@ -23397,6 +23531,7 @@ function LeadershipAccessPage(){
             const [historyView, setHistoryView] = useState('routes');
             const [historyPage,setHistoryPage]=useState({key:'',index:0}); // routes, metrics or hos
             const [historyMetricsSubTab, setHistoryMetricsSubTab] = useState('wtd');
+            const [routeExportBusy,setRouteExportBusy]=useState(false);
             const [dataExportFormat,setDataExportFormat]=useState('xlsx'),[dataExportError,setDataExportError]=useState('');
             
             const [isPreloadModalOpen, setIsPreloadModalOpen] = useState(false);
@@ -25136,7 +25271,17 @@ function LeadershipAccessPage(){
                 catch(error){setDataExportError(error.message || 'This report could not be downloaded. Please try again.');}
             };
             const exportToCSV = () => { if(filteredHistoryData.length)performDataExport(summaryDataReport(filteredHistoryData,historyDateFrom,historyDateTo,calculateKPIs,toFixedSafe)); };
-            const exportHistoryRoutesToCSV = () => { if(filteredHistoryData.length)performDataExport(routeDataReport(filteredHistoryData,{start:historyDateFrom,end:historyDateTo,lists:masterLists})); };
+            const exportHistoryRoutesToCSV = async () => {
+                if(routeExportBusy||!filteredHistoryData.length)return;
+                setRouteExportBusy(true);setDataExportError('');
+                try{
+                    const dates=filteredHistoryData.filter(r=>r.routeTable?.length).map(r=>r.date);
+                    const departures=await hosReadDepartures(ACTIVE_LOCATION,dates);
+                    performDataExport(routeDataReport(filteredHistoryData,{start:historyDateFrom,end:historyDateTo,lists:masterLists,departures}));
+                    if(departures.restricted)setDataExportError('Warehouse departure times require access to crew records. The export leaves these fields blank.');
+                }catch(error){setDataExportError(error.message||'Could not load the departure times. Please try again.');}
+                finally{setRouteExportBusy(false);}
+            };
             const exportHistoricalMetricsToCSV = type => { if(filteredHistoryData.length)performDataExport(metricsDataReport(filteredHistoryData,type,historyDateFrom,historyDateTo,metricsReportingDirectory(masterLists).display)); };
             const exportCurrentRoutesToCSV = () => { if(data.routeTable?.length)performDataExport(routeDataReport([{date:activeDate,routeTable:data.routeTable}],{current:true,date:activeDate,lists:masterLists})); };
 
@@ -28909,8 +29054,8 @@ function LeadershipAccessPage(){
                                                 </>
                                             )}
                                             {historyView === 'routes' && (
-                                                <button onClick={exportHistoryRoutesToCSV} disabled={filteredHistoryData.length === 0} className="dashboard-data-export inline-flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-300 cursor-pointer">
-                                                    <Download className="h-4 w-4 shrink-0" /> Export Routes
+                                                <button onClick={exportHistoryRoutesToCSV} disabled={routeExportBusy||filteredHistoryData.length === 0} className="dashboard-data-export inline-flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-300 cursor-pointer">
+                                                    <Download className="h-4 w-4 shrink-0" /> {routeExportBusy?'Preparing…':'Export Routes'}
                                                 </button>
                                             )}
                                         </div>
