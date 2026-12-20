@@ -24191,11 +24191,20 @@ function LeadershipAccessPage(){
 
             const handleLogin = async (event) => {
                 event.preventDefault();
+                // Check the submitted field as well as the browser's required constraint.
+                // A cleared field must never reuse a value from an earlier render.
+                const passwordField = event.currentTarget.elements.namedItem('login-password');
+                const submittedPassword = passwordField?.value;
+                if (!submittedPassword) {
+                    setAuthError('Enter your password to sign in.');
+                    passwordField?.focus();
+                    return;
+                }
                 setAuthError('');
                 setIsSigningIn(true);
                 try {
                     dashboardLoginRequested=true;
-                    await signInWithEmailAndPassword(auth, loginEmail.trim(), loginPassword);
+                    await signInWithEmailAndPassword(auth, loginEmail.trim(), submittedPassword);
                     setLoginPassword('');
                 } catch (error) {
                     dashboardLoginRequested=false;
