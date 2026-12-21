@@ -46,7 +46,10 @@ self.addEventListener('push',event=>{
   let p;
   try{p=event.data.json();}catch{}
   if(p?.v!==1||!Object.hasOwn(messages,p.kind)||!/^[a-f0-9]{64}$/.test(p.binding||''))p={};
-  const [title,fallback]=messages[p.kind]||['Final Mile','Open the app to see your update.'];
+  // Keep the assignment destination on older Home Screen installations as well.
+  const [title,fallback]=p.kind==='assignment' && p.reminder===true
+    ? ['Assignment reminder','Open My Day to confirm or decline your route.']
+    : messages[p.kind]||['Final Mile','Open the app to see your update.'];
   const count=(n,label)=>n+' '+label+(n===1?'':'s');
   const c=p.counts, date=/^\d{4}-\d\d-\d\d$/.test(p.dateKey)?p.dateKey+' · ':'';
   let body=p.kind==='managerMessage'&&typeof p.message==='string'?p.message.slice(0,500):fallback;
