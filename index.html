@@ -9187,6 +9187,36 @@ html[data-dashboard-theme=grey] #fm-route-grid{--fr-page:#191a1c;--fr-fill:#2628
 [data-dashboard-export-dark] #fm-route-grid{--fr-page:#0c172a;--fr-fill:#101f37;--fr-ink:#eff6ff;--fr-sub:#b6c7de;--fr-line:#38526d;--fr-info:#92caff;--fr-wait:#efc56c;--fr-ok:#84e3ab;--fr-tint:#173555;--fr-tint-wait:#403324;--fr-tint-ok:#183e3b}
 [data-dashboard-export-dark] #fm-route-grid :is(tr[data-edge],tr[data-edge=pending]){--row-fill:var(--fr-fill)!important}
 [data-dashboard-export-dark] #fm-route-grid thead{--fr-canvas:#0c172a;position:static;box-shadow:none}
+/* Keep the centered laptop layout at normal browser zoom. Leave editing, screenshots and full screen independent. */
+@media screen and (min-width:1511px) and (pointer:fine) {
+ main.dashboard-main-content[data-route-view=raised]:not(:has(.dashboard-fullscreen-panel)) {
+  max-width:1662px!important; padding-top:22px;
+ }
+ #root main[data-route-view=raised] .relative > #fm-route-tools {
+  margin-bottom:12px; padding-bottom:11px; column-gap:clamp(14px,1.65vw,36px);
+ }
+ #root main[data-route-view=raised] .relative > #fm-route-tools h2 {font-size:21px}
+ #root main[data-route-view=raised] .relative > #fm-route-tools .fr-sections {gap:22px}
+ #root main[data-route-view=raised] .relative > #fm-route-tools .fr-sections button {font-size:13px}
+ #root main[data-route-view=raised] .relative > #fm-route-tools :is(.fr-date,.fr-actions label,.fr-actions button,.fr-actions select) {font-size:12px;min-height:0}
+ #root main[data-route-view=raised] .relative > #fm-route-tools .fr-actions :is(button,select) {min-height:32px;padding:5px 9px!important}
+ #root main[data-route-view=raised] .relative > #fm-route-tools .fr-actions small {font-size:11px}
+ [data-route-panel=raised]:not([data-dashboard-export-dark]) #fm-route-grid {
+  --fr-gap:clamp(6px,.5vw,10px);
+  & .fr-bar {margin-bottom:8px}
+  & .fr-search {height:32px}
+  & .fr-search input {width:180px}
+  & :is(.fr-search input,.fr-tabs button,.fr-key span) {font-size:12px}
+  & .fr-key {padding:9px 14px;margin-bottom:4px}
+  & .fr-key>div {gap:7px clamp(10px,1vw,19px)}
+  & .fr-scroll {max-height:max(300px,calc(100vh - 265px))}
+  & table {font-size:13px;border-spacing:0 5px!important}
+  & table th {font-size:11px!important;height:31px;padding-block:3px!important}
+  & tbody tr[data-edge]>td {height:clamp(42px,calc((100vh - 370px)/12),47px)}
+  & td [data-indicator] {font-size:11px}
+  & .fm-trip-link {font-size:12px}
+ }
+}
 @media(max-width:1500px){#fm-route-grid{--fr-gap:6px}#fm-route-grid table{font-size:12px}#fm-route-grid .fr-key span{font-size:12px}#fm-route-grid .fr-key>div{gap:7px 12px}}
 @media(max-width:780px){#fm-route-grid .fr-key{padding:10px}#fm-route-grid .fr-key b{flex-basis:100%}#fm-route-grid .fr-tabs{gap:3px 15px}#fm-route-grid .fr-tabs button{font-size:12px}#fm-route-grid .fr-search{width:100%}#fm-route-grid .fr-search input{width:100%}#fm-route-grid .fr-scroll{max-height:60vh}}
 @media print{#fm-route-grid :is(.fr-tools,.fr-foot){display:none}#fm-route-grid .fr-scroll{max-height:none;overflow:visible}#fm-route-grid thead{position:static}}
