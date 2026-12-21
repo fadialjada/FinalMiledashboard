@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <script id="fmo-web-update" data-release="71956b610b5ad21c8e40">
+    <script id="fmo-web-update" data-release="de3ef221cf4cbb81d37b">
 // Inline in the web page only. A release is the content of the page, not a date.
 // Check its small header independently of Safari's page and history caches.
 (() => {
@@ -1344,6 +1344,26 @@
         }
         [data-screenshot-surface="true"] .metric-ring-fireworks { display: none !important; }
         @media (hover: none) { .chat-message-edit { opacity: 1 !important; } }
+        .team-history-button {border-radius:8px;padding:7px 9px;font-size:12px;font-weight:600;color:#c4dcff;background:#24374e;}
+        .team-history-button:hover,.team-history-button:focus-visible {background:#325071;color:white;}
+        .team-saved {font-size:13px;font-weight:400;text-align:left;color:#e4ecf8;background:#131e2c;}
+        .team-saved .chat-inbox-conversation-head {padding:9px 14px;gap:8px;}
+        .team-saved .chat-conversation-heading-copy {flex:1;min-width:0;}
+        .team-history-form {display:grid;gap:13px;max-width:330px;margin:8px auto;}
+        .team-history-form label {display:grid;gap:4px;}
+        .team-history-form input {border:1px solid #58718e;color-scheme:dark;border-radius:8px;background:#172638;color:#e2e8f0;padding:8px;width:100%;min-width:0;}
+        .team-history-date,.team-history-meta {display:flex;align-items:baseline;gap:2px 12px;flex-wrap:wrap;font-size:12px;font-variant-numeric:tabular-nums;}
+        .team-history-date {justify-content:space-between;padding:9px 16px;border-bottom:1px solid #36465b;}
+        .team-history-meta {color:#c9d9ee;justify-content:space-between;margin-bottom:1px;}
+        .team-history-meta time {font-size:11px;}
+        .team-chat-panel .chat-inbox-layout .team-saved .team-history-messages {display:flex;flex-direction:column;gap:7px;padding:10px 15px;min-height:0;overflow-y:auto;}
+        .team-history-messages .minimal-chat-row {flex:none;}
+        .team-history-messages .minimal-chat-stack {max-width:98%;}
+        .team-chat-panel .chat-inbox-pane.team-saved .minimal-chat-stack .team-chat-message {padding:7px 13px;color:#f1f5f9;}
+        .team-history-text {white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.36;}
+        .team-history-source {padding:9px 12px;border-top:1px solid #36465b;font-size:11px;text-align:center;color:#c2d3eb;}
+        @media(max-width:480px){.team-chat-panel .chat-inbox-conversation-head:has(.team-history-button){padding:8px;gap:4px;}.team-chat-panel .chat-inbox-conversation-head:has(.team-history-button) .user-profile-avatar{display:none;}.team-history-button{padding:6px;}}
+
         /* Team Chat stays a popup; these styles do not change other header panels. */
         .team-chat-panel {
             display: flex;
@@ -15856,6 +15876,111 @@ const getPreloadArrivalAlerts = ({rows=[],notes=[],schedule={},dateKey,clock})=>
             </div>;
         };
         // Keep every keystroke local to the composer instead of rendering the dashboard.
+        // Owner-only, on-demand original sends. Archive rows never enter the live message,
+        // mention, typing, receipt, unread or notification pipelines.
+        const teamHistoryAccess = account => isOwnerAccount(account) && account.uid === OWNER_UID;
+        const teamHistoryLink = hash => {
+            const m = /^#team-chat-history=(\d{4}-\d\d-\d\d)T(\d\d:\d\d:\d\d),(\d\d:\d\d:\d\d)$/.exec(hash);
+            return m ? {day:m[1],from:m[2],to:m[3]} : null;
+        };
+        const teamHistoryTime = (day,clock) => {
+            const parts = /^([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/.exec(clock);
+            if(!parts) throw Error('time');
+            return Date.parse(taskDueFromInput(day+'T'+clock.slice(0,5))) + Number(parts[3]||0)*1000;
+        };
+        const originalTeamSends = (events,start,end) => {
+            const rows = new Map();
+            for(const event of events) {
+                if(event.collection!=='teamChat' || event.recordId!=='general' || !['create','update'].includes(event.operation) || !Array.isArray(event.changes)) continue;
+                for(const change of event.changes) {
+                    if(!/^messages\[[^\]]+\]$/.test(change?.field) || change.before!=='(not set)') continue;
+                    let m;
+                    try { m=typeof change.after==='string'?JSON.parse(change.after):change.after; } catch { continue; }
+                    if(!m?.id || typeof m.id!=='string' || typeof m.text!=='string' || !m.text.trim() || typeof m.author!=='string'
+                        || !m.authorUid || m.authorUid!==event.actorUid || typeof m.timestamp!=='string') continue;
+                    const time=Date.parse(m.timestamp);
+                    if(!Number.isFinite(time) || time<start || time>=end || rows.has(m.id)) continue;
+                    rows.set(m.id,{id:m.id,author:m.author,mine:m.authorUid===OWNER_UID,time,text:m.text});
+                }
+            }
+            return [...rows.values()].sort((a,b)=>a.time-b.time);
+        };
+        const TeamChatHistory = ({initial,locationName,onBack,onClose}) => {
+            const [range,setRange]=useState(initial);
+            const [editing,setEditing]=useState(!initial);
+            const [result,setResult]=useState(null);
+            const [problem,setProblem]=useState('');
+            const timeZone=ACTIVE_LOCATION_TIME_ZONE;
+            const clock=useMemo(()=>new Intl.DateTimeFormat('en-US',{timeZone,hour:'numeric',minute:'2-digit',second:'2-digit',timeZoneName:'short'}),[timeZone]);
+            useEffect(()=>{
+                if(!range || !teamHistoryAccess(auth.currentUser))return;
+                let active=true;
+                const load=async()=>{
+                    let start,end;
+                    try {
+                        start=teamHistoryTime(range.day,range.from);
+                        end=teamHistoryTime(range.day,range.to)+1000;
+                        if(!(end>start))throw Error('range');
+                    }catch{
+                        if(active){setProblem('Choose a valid date and time range in '+locationClockLabel()+' time.');setEditing(true);}
+                        return;
+                    }
+                    // Allow for the short delay between the message time and its audit write.
+                    const events=collection(db,'artifacts',appId,'public','data','auditEvents');
+                    const snap=await getDocs(query(events,where('timestamp','>=',new Date(start-60000).toISOString()),
+                        where('timestamp','<',new Date(end+60000).toISOString()),orderBy('timestamp','asc'),limit(301)));
+                    if(!active || !teamHistoryAccess(auth.currentUser))return;
+                    if(snap.metadata.fromCache)throw Error('offline');
+                    if(snap.size>300){setProblem('Too much activity. Select a shorter time range.');setEditing(true);return;}
+                    const rows=originalTeamSends(snap.docs.map(item=>item.data()),start,end);
+                    setResult({rows,start,end});
+                };
+                load().catch(()=>{if(active){setProblem('Could not verify saved messages. Check your connection and try again.');setEditing(true);}});
+                return ()=>{active=false;};
+            },[range,timeZone]);
+            const submit=event=>{
+                event.preventDefault();
+                const form=new FormData(event.currentTarget);
+                setResult(null);setProblem('');setEditing(false);
+                setRange({day:form.get('day'),from:form.get('from'),to:form.get('to')});
+            };
+            return <div className="chat-inbox-pane team-saved" aria-label="Team Chat history">
+                <div className="chat-inbox-conversation-head">
+                    <button type="button" className="team-history-button" onClick={onBack}>Back</button>
+                    <div className="chat-conversation-heading-copy"><strong>Team Chat · History</strong><small>{locationName} · General · Read only</small></div>
+                    <button type="button" className="team-history-button" onClick={()=>setEditing(true)}>Filter</button>
+                    <ChatWindowClose onClose={onClose}/>
+                </div>
+                {editing?<div className="team-chat-messages" data-popover-scroll="true">
+                    <form className="team-history-form" onSubmit={submit}>
+                        <strong>Find original messages</strong>
+                        <span>{locationClockLabel()} time · {locationName}</span>
+                        <label>Date<input type="date" name="day" required defaultValue={range?.day||taskDueInput(new Date()).slice(0,10)}/></label>
+                        <label>From<input type="time" name="from" required step="1" defaultValue={range?.from||'00:00:00'}/></label>
+                        <label>Through<input type="time" name="to" required step="1" defaultValue={range?.to||'23:59:59'}/></label>
+                        {problem&&<div role="alert">{problem}</div>}
+                        <button type="submit" className="team-history-button">Show history</button>
+                        {result&&<button type="button" onClick={()=>setEditing(false)}>Cancel</button>}
+                    </form>
+                </div>:!result?<div role="status" className="p-4">Checking saved messages…</div>:<>
+                    <div className="team-history-date">
+                        <strong>{new Date(result.start).toLocaleDateString('en-US',{timeZone,weekday:'short',month:'short',day:'numeric',year:'numeric'})}</strong>
+                        <span>{clock.format(result.start)} – {clock.format(result.end-1000)}</span>
+                    </div>
+                    <div className="team-chat-messages team-history-messages" data-popover-scroll="true" aria-label="Archived messages">
+                        {result.rows.length===0&&<div role="status">No saved text messages in this interval.</div>}
+                        {result.rows.map(m=><div className="minimal-chat-row" key={m.id} data-chat-message-owner={m.mine?'self':'other'}>
+                            <div className="minimal-chat-stack"><div className="team-chat-message">
+                                <div className="team-history-meta"><strong>{m.author}</strong><time dateTime={new Date(m.time).toISOString()}>{clock.format(m.time)}</time></div>
+                                <div className="team-history-text" dir="auto">{m.text}</div>
+                            </div></div>
+                        </div>)}
+                    </div>
+                    <div className="team-history-source">Archive · {result.rows.length} original text {result.rows.length===1?'message':'messages'} from Activity History · Later edits excluded</div>
+                </>}
+            </div>;
+        };
+
         const TeamChatClearConfirmation = ({owner,open,busy,onConfirm,onCancel}) => {
             if(!owner || !open)return null;
             return <section role="alertdialog" aria-label="Clear Team Chat for everyone" aria-describedby="team-chat-clear-description" className="border-b border-slate-700 bg-slate-900 px-4 py-3 text-xs text-slate-200">
@@ -26060,6 +26185,27 @@ function LeadershipAccessPage(){
                 return [...accounts.values()].filter(account => account.enabled).map(account => ({ uid: account.uid, name: String(masterLists.nameOverrides?.[account.uid] || account.name || DEFAULT_ACCOUNT_NAMES[account.uid] || 'Team member').trim() })).sort((a, b) => a.name.localeCompare(b.name));
             }, [managedAccounts, accessProfile, activeUsers, masterLists.nameOverrides]);
             const [companyChatPeople,setCompanyChatPeople]=useState([]);
+            const canReadTeamHistory = settingsReady && teamHistoryAccess(user) && teamHistoryAccess(auth.currentUser);
+            const [historyRange,setHistoryRange]=useState(null);
+            const openTeamHistory=useCallback(range=>{
+                setHistoryRange(range);
+                setChatTab('history');setConfirmTeamChatClear(false);setChatInboxList(false);
+                setIsShiftNotificationOpen(false);setIsTeamChatOpen(true);
+            },[]);
+            useEffect(()=>{
+                if(!canReadTeamHistory)return;
+                const openLinkedHistory=()=>{
+                    const range=teamHistoryLink(window.location.hash);
+                    if(range)openTeamHistory(range);
+                };
+                openLinkedHistory();
+                window.addEventListener('hashchange',openLinkedHistory);
+                return ()=>window.removeEventListener('hashchange',openLinkedHistory);
+            },[canReadTeamHistory,openTeamHistory]);
+            useEffect(()=>{
+                if((!isChatPanelOpen||!canReadTeamHistory)&&chatTab==='history'){setChatTab('team');setHistoryRange(null);}
+            },[isChatPanelOpen,canReadTeamHistory,chatTab]);
+
             const canUseCompanyChat=privateChatCanUse(user,accessProfile);
             useEffect(()=>{
                 setCompanyChatPeople([]);
@@ -28403,8 +28549,9 @@ function LeadershipAccessPage(){
                                         <div role="dialog" aria-label="Team Chat" style={{display:isChatPanelOpen ? undefined : 'none'}} data-sidebar-open={chatInboxList?'true':'false'} data-dashboard-edit-ignore="true" className="team-chat-panel dashboard-header-popover absolute right-0 top-8 z-[120] overflow-hidden rounded-2xl border border-slate-700 bg-slate-950 shadow-2xl shadow-slate-950/70">
                                             <div className="chat-inbox-layout" data-show-list={chatInboxList?'true':'false'}>
                                             <PrivateChatPanel key={user?.uid || 'signed-out'} user={user} users={companyChatPeople} currentName={getCurrentShiftUser().name} active={isChatPanelOpen&&chatTab==='private'} chatOpen={isChatPanelOpen} selectedUid={privateRecipientUid} onSelectPerson={selectPrivateChat} onSelectTeam={selectSharedChat} sharedUnread={teamChatUnreadCount} canSend={canUseCompanyChat} historyWorkspaces={privateChatHistoryWorkspaces(locationContext?.registry)} soundReady={soundSettingsLoaded} onUnread={setPrivateChatUnread} onIncoming={setPrivateChatPopup} onBusy={setPrivateChatBusy} onPreview={setChatFilePreview} owner={isOwnerAccount(user)} photos={profilePhotos} titles={profileTitles} onViewProfile={viewUserProfile} sidebarOpen={chatInboxList} onToggleSidebar={()=>setChatInboxList(value=>!value)} onCloseChat={closeChatWindow} sharedPreview={displayedTeamChatMessages.length?chatPreviewText(displayedTeamChatMessages.at(-1)):null}/>
+                                            {isChatPanelOpen && chatTab==='history' && canReadTeamHistory && <TeamChatHistory key={JSON.stringify([user.uid,appId,historyRange])} initial={historyRange} locationName={locationName} onBack={selectSharedChat} onClose={closeChatWindow}/>}
                                             <div className="chat-inbox-pane" style={{display:chatTab==='team'?'flex':'none'}}>
-                                            <div className="chat-inbox-conversation-head"><ChatSidebarToggle open={chatInboxList} onToggle={()=>setChatInboxList(value=>!value)}/><span className="user-profile-avatar" style={{width:34,height:34}}><Users className="h-4 w-4"/></span><div className="chat-conversation-heading-copy"><strong>Team Chat</strong><small>Everyone on your team</small></div>{isAdminUser&&<button type="button" aria-label="Clear Team Chat" disabled={!teamChatLoaded || !settingsReady || teamChatClearBusy || isSavingChatEdit || teamChatMessages.some(message=>message.pending)} onClick={()=>{setTeamChatError('');setTeamChatNotice('');setConfirmTeamChatClear(true);}} className="rounded-lg px-2 py-2 text-xs text-slate-400 hover:bg-slate-800 hover:text-rose-200 disabled:opacity-40">Clear Chat</button>}<ChatWindowClose onClose={closeChatWindow}/></div>
+                                            <div className="chat-inbox-conversation-head"><ChatSidebarToggle open={chatInboxList} onToggle={()=>setChatInboxList(value=>!value)}/><span className="user-profile-avatar" style={{width:34,height:34}}><Users className="h-4 w-4"/></span><div className="chat-conversation-heading-copy"><strong>Team Chat</strong><small>Everyone on your team</small></div>{canReadTeamHistory&&<button type="button" className="team-history-button" aria-label="Team Chat history" disabled={teamChatClearBusy||confirmTeamChatClear||isSavingChatEdit||!!editingChatId} onClick={()=>openTeamHistory(null)}>History</button>}{isAdminUser&&<button type="button" aria-label="Clear Team Chat" disabled={!teamChatLoaded || !settingsReady || teamChatClearBusy || isSavingChatEdit || teamChatMessages.some(message=>message.pending)} onClick={()=>{setTeamChatError('');setTeamChatNotice('');setConfirmTeamChatClear(true);}} className="rounded-lg px-2 py-2 text-xs text-slate-400 hover:bg-slate-800 hover:text-rose-200 disabled:opacity-40">Clear Chat</button>}<ChatWindowClose onClose={closeChatWindow}/></div>
                                             <TeamChatClearConfirmation owner={isAdminUser} open={confirmTeamChatClear} busy={teamChatClearBusy} onConfirm={clearTeamChat} onCancel={()=>setConfirmTeamChatClear(false)}/>
                                             <div ref={teamChatScrollRef} data-popover-scroll="true" style={{scrollBehavior:'auto'}} className="team-chat-messages bg-slate-950/90">
                                                 <div ref={teamChatContentRef} className="team-chat-conversation">
