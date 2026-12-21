@@ -9187,6 +9187,19 @@ html[data-dashboard-theme=grey] #fm-route-grid{--fr-page:#191a1c;--fr-fill:#2628
 [data-dashboard-export-dark] #fm-route-grid{--fr-page:#0c172a;--fr-fill:#101f37;--fr-ink:#eff6ff;--fr-sub:#b6c7de;--fr-line:#38526d;--fr-info:#92caff;--fr-wait:#efc56c;--fr-ok:#84e3ab;--fr-tint:#173555;--fr-tint-wait:#403324;--fr-tint-ok:#183e3b}
 [data-dashboard-export-dark] #fm-route-grid :is(tr[data-edge],tr[data-edge=pending]){--row-fill:var(--fr-fill)!important}
 [data-dashboard-export-dark] #fm-route-grid thead{--fr-canvas:#0c172a;position:static;box-shadow:none}
+/* Use the Overview card surface for the Deep Navy route list. Keep status colors on the edges. */
+@media screen {
+ html[data-dashboard-theme="dark"] #root main[data-route-view=raised] #fm-route-tools {
+  --rt-panel:var(--navy-card-fill);--rt-stroke:var(--navy-card-border);
+ }
+ html[data-dashboard-theme="dark"] #fm-route-grid:not(:where([data-dashboard-export-dark],[data-dashboard-export-dark] *)) {
+  --fr-fill:var(--navy-card-fill);--fr-line:var(--navy-card-border);--fr-head:var(--navy-card-fill);
+  --fr-canvas:#101722;--fr-tint:#2c3849;
+  --fr-hover:color-mix(in srgb,var(--navy-card-fill) 95%,white);
+ }
+ html[data-dashboard-theme="dark"] #fm-route-grid tbody tr[data-edge=pending]:not(:hover,:focus-within) {--row-fill:var(--fr-fill)}
+ html[data-dashboard-theme="dark"] #fm-route-grid :is(.fr-key,.fr-scroll,table,thead,tbody,tr,th,td) {box-shadow:none!important}
+}
 /* Keep the centered laptop layout at normal browser zoom. Leave editing, screenshots and full screen independent. */
 @media screen and (min-width:1511px) and (pointer:fine) {
  main.dashboard-main-content[data-route-view=raised]:not(:has(.dashboard-fullscreen-panel)) {
