@@ -8667,7 +8667,15 @@ html[data-dashboard-theme="grey"] body.balanced-picture-theme :focus-visible:not
 <style id="personal-settings-embedded">.profile-photo-editor.personal-settings-embedded{width:100%;max-width:none;max-height:none;overflow:visible;box-shadow:none!important;}</style>
 
 <style id="metrics-row-drag">
-/* Row movement is available only while editing Metrics. No palette or table sizing changes. */
+/* Metrics rows and Route Table handles share the same drop feedback. */
+.route-order-cell { display:inline-flex; align-items:center; gap:3px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.route-order-grip { display:inline-grid; place-items:center; width:28px; height:30px; color:inherit; border:0; padding:0; border-radius:6px; background:transparent; cursor:grab; touch-action:none; user-select:none; -webkit-touch-callout:none; }
+.route-order-grip:hover,.route-order-grip:focus-visible { background:color-mix(in srgb,currentColor 12%,transparent); }
+.route-order-grip:focus-visible { outline:2px solid currentColor; outline-offset:-2px; }
+[data-route-row-index]:is(.metrics-drop-before,.metrics-drop-after) > td:not(:last-child) { position:relative; }
+[data-route-row-index]:is(.metrics-drop-before,.metrics-drop-after) > td::after { content:""; position:absolute; inset-inline:0; height:3px; background:#459dfa; pointer-events:none; }
+[data-route-row-index].metrics-drop-before > td::after { top:0; }
+[data-route-row-index].metrics-drop-after > td::after { bottom:0; }
 [data-metrics-sortable="true"] { cursor: grab; }
 [data-metrics-sortable="true"]:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 [data-metrics-sortable="true"] button, [data-metrics-sortable="true"] input,
@@ -10186,7 +10194,7 @@ html[data-dashboard-theme=grey] #fm-route-grid{--fr-page:#191a1c;--fr-fill:#2628
             return `${header}${header && String(note || '').trim() ? ': ' : ''}${String(note || '').trim()}` + (driverCallSegmentInfo(call) ? '\n'+driverCallIssueLines(call).map(([label,value])=>label+': '+value).join('\n') : '');
         };
 
-        const moveMetricsRows = (rows, index, destination) => {
+        const moveTableRow = (rows, index, destination) => {
             if (!Array.isArray(rows) || !Number.isInteger(index) || !Number.isInteger(destination)
                 || index < 0 || index >= rows.length || destination < 0 || destination >= rows.length || index === destination) return rows;
             const next = [...rows];
@@ -10235,7 +10243,7 @@ html[data-dashboard-theme=grey] #fm-route-grid{--fr-page:#191a1c;--fr-fill:#2628
             }
             return { ...data, metricsTracker: tracker };
         };
-        const mergeMetricsRowOrder = (before = [], local = [], merged = []) => {
+        const mergeTableRowOrder = (before = [], local = [], merged = []) => {
             if (![before, local, merged].every(rows => Array.isArray(rows) && rows.every(row => row?.id != null))) return merged;
             const ids = rows => rows.map(row => String(row.id));
             const baseIds = ids(before), localIds = ids(local);
@@ -10257,7 +10265,7 @@ html[data-dashboard-theme=grey] #fm-route-grid{--fr-page:#191a1c;--fr-fill:#2628
             if (!merged) return merged;
             const next = { ...merged };
             ['wtd', 'mtd', 'feedback'].forEach(tab => {
-                if (Array.isArray(merged[tab])) next[tab] = mergeMetricsRowOrder(before?.[tab], local?.[tab], merged[tab]);
+                if (Array.isArray(merged[tab])) next[tab] = mergeTableRowOrder(before?.[tab], local?.[tab], merged[tab]);
                 if (tab === 'feedback') return;
                 const key = tab+'Totals';
                 const countOffset = tracker => {
@@ -11311,15 +11319,17 @@ html[data-dashboard-theme=grey] #fm-route-grid{--fr-page:#191a1c;--fr-fill:#2628
             </>;
         };
 
-        const EMPTY_METRICS_DRAG_ROWS = [];
-        const useMetricsRowDrag = ({ enabled, scope, rows = EMPTY_METRICS_DRAG_ROWS, onReorder }) => {
+        const EMPTY_DRAG_ROWS = [];
+        const useTableRowDrag = ({ enabled, scope, rows = EMPTY_DRAG_ROWS, onReorder, handleOnly = false }) => {
             const session = useRef(null);
             const trailingClick = useRef(null);
             const latest = useRef(null);
             latest.current = { enabled, rows, onReorder };
             const [announcement, setAnnouncement] = useState('');
-            const helpId = 'metrics-row-drag-help';
-            const rowLabel = row => [row?.firstName, row?.lastName].filter(Boolean).join(' ') || 'Row';
+            const helpId = handleOnly ? 'route-row-drag-help' : 'metrics-row-drag-help';
+            const indexAttr = handleOnly ? 'data-route-row-index' : 'data-metrics-row-index';
+            const rowLabel = row => handleOnly ? (row.serviceUnit || row.route || 'Route')
+                : [row?.firstName, row?.lastName].filter(Boolean).join(' ') || 'Row';
             const suppressTrailingClick = () => {
                 trailingClick.current?.();
                 let timer;
@@ -11389,7 +11399,10 @@ html[data-dashboard-theme=grey] #fm-route-grid{--fr-page:#191a1c;--fr-fill:#2628
                 if (shouldMove && latest.current.enabled && latest.current.rows === held.rows
                     && latest.current.onReorder(held.from, destination, held.rows) !== false) {
                     setAnnouncement(`${name} moved to row ${destination + 1}. Select Save Changes to save the new order.`);
-                    if (keyboard) requestAnimationFrame(() => table.querySelector(`[data-metrics-row-index="${destination}"]`)?.focus());
+                    if (keyboard) requestAnimationFrame(() => {
+                        const moved = table.tBodies[0]?.rows[destination];
+                        (handleOnly ? moved?.querySelector(".route-order-grip") : moved)?.focus();
+                    });
                 } else if (held.active) setAnnouncement('Row order is unchanged.');
             };
             const activate = held => {
@@ -11401,6 +11414,7 @@ html[data-dashboard-theme=grey] #fm-route-grid{--fr-page:#191a1c;--fr-fill:#2628
                 document.body.classList.add('metrics-row-dragging');
                 const rect = held.row.getBoundingClientRect();
                 const ghost = document.createElement('table'), clone = held.row.cloneNode(true);
+                ghost.inert = true;
                 ghost.setAttribute('aria-hidden', 'true');
                 ghost.setAttribute('data-panel-screenshot-ignore', 'true');
                 ghost.className = 'metrics-row-drag-preview';
@@ -11409,7 +11423,7 @@ html[data-dashboard-theme=grey] #fm-route-grid{--fr-page:#191a1c;--fr-fill:#2628
                 originals.forEach((element, index) => {
                     const style = getComputedStyle(element), copy = copies[index];
                     copy.removeAttribute('id'); copy.removeAttribute('tabindex');
-                    copy.removeAttribute('data-metrics-row-index'); copy.removeAttribute('data-metrics-sortable');
+                    copy.removeAttribute(indexAttr); copy.removeAttribute('data-metrics-sortable');
                     copy.removeAttribute('aria-describedby');
                     for (const property of ['background-color', 'color', 'font-family', 'font-size', 'font-weight', 'line-height', 'padding', 'border', 'text-align', 'white-space']) copy.style.setProperty(property, style.getPropertyValue(property));
                 });
@@ -11438,11 +11452,11 @@ html[data-dashboard-theme=grey] #fm-route-grid{--fr-page:#191a1c;--fr-fill:#2628
             };
             const begin = (event, index, keyboard = false, touch = null) => {
                 if (!enabled || rows.length < 2 || session.current || event.defaultPrevented) return;
-                if (!keyboard && event.target.closest('button,input,textarea,select,a,[contenteditable="true"],[role="button"]')) return;
+                if (!handleOnly && !keyboard && event.target.closest('button,input,textarea,select,a,[contenteditable="true"],[role="button"]')) return;
                 if (!keyboard && !touch && (event.button !== 0 || event.isPrimary === false || event.pointerType === 'touch')) return;
-                const row = event.currentTarget, table = row.closest('table');
+                const row = event.currentTarget.closest('tr'), table = row.closest('table');
                 const held = { row, table, rows, from:index, to:index, name:rowLabel(rows[index]), keyboard,
-                    elements:[...row.parentElement.querySelectorAll('[data-metrics-row-index]')],
+                    elements:[...row.parentElement.rows].filter(tr => tr.hasAttribute(indexAttr)),
                     active:false, valid:true, pointerId:event.pointerId, touchId:touch?.identifier,
                     x:touch?.clientX ?? event.clientX, y:touch?.clientY ?? event.clientY };
                 held.startX = held.x; held.startY = held.y;
@@ -11459,7 +11473,11 @@ html[data-dashboard-theme=grey] #fm-route-grid{--fr-page:#191a1c;--fr-fill:#2628
                     else if (e.pointerId !== held.pointerId) return;
                     held.x = point.clientX; held.y = point.clientY;
                     if (!held.active) {
-                        if (Math.hypot(held.x-held.startX, held.y-held.startY) > 7) cancel();
+                        if (Math.hypot(held.x-held.startX, held.y-held.startY) > 7) {
+                            if (!handleOnly) return cancel();
+                            clearTimeout(held.timer);
+                            activate(held);
+                        }
                         return;
                     }
                     if (e.cancelable) e.preventDefault();
@@ -11495,19 +11513,23 @@ html[data-dashboard-theme=grey] #fm-route-grid{--fr-page:#191a1c;--fr-fill:#2628
                     held.marker?.scrollIntoView({block:'nearest'});
                 } else if (held?.keyboard && event.key === 'Tab') cancel();
             };
+            const controlProps = index => ({
+                'aria-describedby':helpId,
+                title:'Hold and drag to move this row. Keyboard: Space, then arrow keys, then Space.',
+                onPointerDown:event => begin(event,index),
+                onTouchStart:event => {if(event.touches.length===1) begin(event,index,false,event.touches[0]);},
+                onKeyDown:event => keyDown(event,index),
+                onBlur:() => {if(session.current?.keyboard) cancel();},
+                onDragStart:event => event.preventDefault()
+            });
+            const movable = enabled && rows.length > 1;
             return {
-                helpId, announcement,
+                helpId, announcement, movable, controlProps,
                 tableProps: enabled ? {onClick:event=>event.stopPropagation(), onDoubleClick:event=>event.stopPropagation()} : {},
-                rowProps: index => enabled && rows.length > 1 ? {
-                    'data-metrics-row-index':index, 'data-metrics-sortable':'true',
-                    tabIndex:0, 'aria-roledescription':'sortable row', 'aria-describedby':helpId,
-                    title:'Hold and drag to move this row. Keyboard: Space, then arrow keys, then Space.',
-                    onPointerDown:event => begin(event,index),
-                    onTouchStart:event => {if(event.touches.length===1) begin(event,index,false,event.touches[0]);},
-                    onKeyDown:event => keyDown(event,index),
-                    onBlur:() => {if(session.current?.keyboard) cancel();},
-                    onDragStart:event => event.preventDefault()
-                } : {}
+                rowProps: index => !movable ? {} : handleOnly ? {[indexAttr]:index} : {
+                    [indexAttr]:index, 'data-metrics-sortable':'true',
+                    tabIndex:0, 'aria-roledescription':'sortable row', ...controlProps(index)
+                }
             };
         };
 
@@ -14411,6 +14433,9 @@ const getPreloadArrivalAlerts = ({rows=[],notes=[],schedule={},dateKey,clock})=>
             }
             const routeMap=day=>new Map((day?.routeTable || []).map(row=>[String(row?.id),row]));
             const baseRoutes=routeMap(baseline),localRoutes=routeMap(local),remoteRoutes=routeMap(remote);
+            // Merge by route identity first, then apply an explicit local move to those up-to-date rows.
+            const ordered=mergeTableRowOrder(baseline?.routeTable,local?.routeTable,merged.routeTable);
+            if (merged.routeTable && ordered!==merged.routeTable) merged={...merged,routeTable:numberRouteRows(ordered)};
             return { ...merged, ...(merged.metricsTracker ? { metricsTracker: mergeMetricsTrackerOrder(baseline?.metricsTracker, local?.metricsTracker, merged.metricsTracker, remote?.metricsTracker) } : {}), routeTable: (merged.routeTable || []).map(row => {
                 if (!row) return row;
                 const id=String(row.id);
@@ -23499,14 +23524,26 @@ function LeadershipAccessPage(){
             const moveMetricRow = (index, destination, expectedRows) => {
                 if (!isEditing || activeTab !== 'metrics' || !canEditSection('metrics')) return false;
                 const rows = data.metricsTracker?.[metricsSubTab] || [];
-                if (rows !== expectedRows || moveMetricsRows(rows, index, destination) === rows) return false;
+                if (rows !== expectedRows || moveTableRow(rows, index, destination) === rows) return false;
                 setData(previous => previous.metricsTracker?.[metricsSubTab] !== expectedRows ? previous : ({ ...previous, metricsTracker: { ...previous.metricsTracker,
-                    [metricsSubTab]: moveMetricsRows(expectedRows, index, destination) } }));
+                    [metricsSubTab]: moveTableRow(expectedRows, index, destination) } }));
                 setEditingMetricsRow(previous => previous?.tab === metricsSubTab
                     ? { ...previous, index: moveMetricsEditingIndex(previous.index, index, destination) } : previous);
                 return true;
             };
-            const metricsRowDrag = useMetricsRowDrag({
+            const routeRowDrag = useTableRowDrag({
+                handleOnly:true, rows:data.routeTable || EMPTY_DRAG_ROWS,
+                enabled:isEditing && activeTab==='routes' && routesSubTab==='table' && !isLoading &&
+                    routeDeletionRowId===null && !recentDeletionBusy && canEditSection('routes') &&
+                    accountCanAction(user,'routes','edit'),
+                scope:JSON.stringify([user?.uid,ACTIVE_LOCATION,activeDate]),
+                onReorder:(from,to,rows)=>{
+                    if (dashboardSaveInFlightRef.current || routeDeletionInFlightRef.current || rows!==data.routeTable) return false;
+                    const next=numberRouteRows(moveTableRow(rows,from,to));
+                    setData(current=>current.routeTable===rows ? {...current,routeTable:next} : current);
+                }
+            });
+            const metricsRowDrag = useTableRowDrag({
                 enabled:isEditing && activeTab === 'metrics' && canEditSection('metrics'),
                 scope:[metricsSubTab,activeDate,ACTIVE_LOCATION,user?.uid].join('|'),
                 rows:data.metricsTracker?.[metricsSubTab], onReorder:moveMetricRow
@@ -28645,7 +28682,10 @@ function LeadershipAccessPage(){
 
                                 <div ref={routesScreenshotRef} data-route-panel={isEditing?'edit':isRoutesFullscreen?'full':'raised'} className={`bg-slate-800 rounded-xl border border-slate-700 shadow-2xl relative ${isRoutesFullscreen ? 'flex-1 overflow-hidden flex flex-col' : 'overflow-hidden'}`}>
                                     {isEditing&&(data.routeTable||[]).length>0&&<div data-table-delete-toolbar="routes" data-panel-screenshot-ignore="true" data-dashboard-edit-ignore="true" className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-700 bg-slate-900/40 px-4 py-3">
-                                        <span className="text-xs font-bold text-slate-300">Route table · {(data.routeTable||[]).length} rows</span>
+                                        <span className="text-xs font-bold text-slate-300">Route table · {(data.routeTable||[]).length} rows
+                                            {routeRowDrag.movable && <span className="ml-3 font-normal" id={routeRowDrag.helpId}>Drag the dots to reorder · Save Changes to keep the order<span className="sr-only">. With a handle focused, press Space, use the arrow keys, then Space to drop or Escape to cancel.</span></span>}
+                                            <span role="status" className="sr-only" aria-live="polite">{routeRowDrag.announcement}</span>
+                                        </span>
                                         <button type="button" aria-label="Delete all routes" title="Delete the entire route table for this date" disabled={routeDeletionRowId!==null||recentDeletionBusy||!canDeleteTodayRows('routes')} onClick={()=>beginRecentDeletion('routes','routeTable',null,true)} className="inline-flex items-center gap-2 rounded-lg border border-rose-400/40 bg-rose-500/10 px-3 py-2 text-xs font-bold text-rose-300 hover:bg-rose-500/20 disabled:opacity-40"><Trash2 className="h-4 w-4"/>Delete table</button>
                                     </div>}
                                     <div data-panel-screenshot-only="true" className="hidden items-center justify-between gap-4 px-5 py-4 bg-slate-900 border-b border-slate-700">
@@ -28680,7 +28720,7 @@ function LeadershipAccessPage(){
                                                 ) : (
                                                     visible.map(({row,rowIndex,assignment,edge,eta}) => {
                                                 return (
-                                                        <tr key={row.id} data-edge={edge} onClick={isEditing||isLoading?undefined:openRaisedRoute} className="hover:bg-slate-700/30 transition-colors group" style={{ backgroundColor: '#1e293b' }}>
+                                                        <tr key={row.id} {...(isEditing && routeRowDrag.rowProps(rowIndex))} data-edge={edge} onClick={isEditing||isLoading?undefined:openRaisedRoute} className="hover:bg-slate-700/30 transition-colors group" style={{ backgroundColor: '#1e293b' }}>
                                                             {ROUTE_COLUMNS.map((col, colIdx) => {
                                                                 const val = col.key==='cnt'?String(rowIndex+1):col.key==='returned' && !isEditing?routeReturnLabel(row):row[col.key];
                                                                 const listItems = ['drivers', 'helpers'].includes(col.list) ? routePeopleOptions[col.list] : (masterLists[col.list] || []);
@@ -28711,7 +28751,15 @@ function LeadershipAccessPage(){
                                                         ) : <RouteNameDetails col={col} value={col.key==='cube'?formatRouteCube(val):val} masterLists={masterLists} row={row} />
                                                                             )
                                                                         ) : (
-                                                                            col.key === 'cnt' ? <span title="Automatic route count">{val}</span> : col.key==='driver' ? <RouteDriverPicker row={row} drivers={routePeopleOptions.drivers}
+                                                                            col.key === 'cnt' ? <span className="route-order-cell">
+                                                                                {routeRowDrag.movable && <button type="button" className="route-order-grip" data-panel-screenshot-ignore="true" data-dashboard-edit-ignore="true"
+                                                                                    aria-label={'Move route '+(row.serviceUnit || row.route || val)+' · Row '+val} {...routeRowDrag.controlProps(rowIndex)}>
+                                                                                    <svg width="16" height="20" viewBox="0 0 16 20" aria-hidden="true" fill="currentColor">
+                                                                                        {[4,10,16].map(y=><g key={y}><circle cx="5" cy={y} r="1.6"/><circle cx="11" cy={y} r="1.6"/></g>)}
+                                                                                    </svg>
+                                                                                </button>}
+                                                                                <span title="Automatic route count">{val}</span>
+                                                                            </span> : col.key==='driver' ? <RouteDriverPicker row={row} drivers={routePeopleOptions.drivers}
                                                                                 disabled={!accountCanAction(user,'routes','edit') && !(accountCanAction(user,'routes','add') && !savedDailySnapshot.data?.routeTable?.some(r=>r.id===row.id))}
                                                                                 onChoose={rosterId=>applyLocalRouteTableChange(data.routeTable,{routeId:row.id,rosterId})}/> : col.type === 'select' ? (
                                                                                 <RouteFilingPicker row={row} field={col.key} choices={listItems} drivers={col.key==='helper'?routePeopleOptions.drivers:[]}
