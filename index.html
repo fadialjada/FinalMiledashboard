@@ -3,6 +3,101 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <script id="fmo-web-update" data-release="71956b610b5ad21c8e40">
+// Inline in the web page only. A release is the content of the page, not a date.
+// Check its small header independently of Safari's page and history caches.
+(() => {
+    'use strict';
+    const current = document.currentScript.dataset.release;
+    if (!current || !/^https?:$/.test(location.protocol) || window.top !== window) return;
+    const address = new URL(location.href);
+    const marker = 'fmo_build';
+    const cooldownKey = 'fmo.lastWebRefresh';
+    if (address.searchParams.get(marker) === current) {
+        address.searchParams.delete(marker);
+        try { history.replaceState(history.state, '', address.href); } catch {}
+    }
+    let checking = false, navigating = false, pending = '', retry;
+    let lastCheck = 0, lastAction = 0;
+    const available = () => !document.hidden && navigator.onLine !== false;
+    function safe() {
+        // Only at cold start, at an untouched login, or idle on crew Home.
+        // Do not interrupt an office session, a tour, GPS, a form or a route action.
+        if (Date.now() - lastAction < 5000 || document.querySelector(
+            'dialog[open],[role="dialog"],[role="alertdialog"],[aria-modal="true"],[aria-busy="true"],[contenteditable="true"],textarea'
+        )) return false;
+        const root = document.getElementById('root');
+        if (!root?.firstElementChild) return true;
+        const pass = root.querySelector('#login-password');
+        if (pass) return !pass.value && !root.querySelector('#login-email')?.value &&
+            !root.querySelector('input:focus, input:disabled, button[type="submit"]:disabled');
+        return !!root.querySelector('.fm-portal .fm-content[data-section|="home"]') &&
+            !root.querySelector('input, select, form, button:disabled, [role="alert"], details[open]');
+    }
+    function apply() {
+        clearTimeout(retry);
+        retry = null;
+        if (!pending || navigating || !available()) return;
+        const next = new URL(location.href);
+        // Never spin if an edge still serves an earlier page after a redirect.
+        if (next.searchParams.has(marker)) return;
+        try {
+            if (Date.now() - Number(sessionStorage.getItem(cooldownKey)) < 300000) return;
+        } catch {}
+        if (!safe()) {
+            retry = setTimeout(apply, 5000);
+            return;
+        }
+        next.searchParams.set(marker, pending);
+        try { sessionStorage.setItem(cooldownKey, String(Date.now())); } catch {}
+        navigating = true;
+        location.replace(next.href);
+    }
+    async function check() {
+        if (checking || navigating || !available()) return;
+        if (Date.now() - lastCheck < 20000) { if (!retry) apply(); return; }
+        clearTimeout(retry);
+        checking = true;
+        lastCheck = Date.now();
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 8000);
+        try {
+            const url = new URL('./index.html', location.href);
+            url.searchParams.set('fmo_check', String(lastCheck));
+            const response = await fetch(url, {
+                headers: {Range:'bytes=0-511'}, cache:'no-store', redirect:'error',
+                credentials:'omit', signal:controller.signal
+            });
+            if (response.status !== 206 || !/^bytes 0-511\/\d+$/i.test(response.headers.get('Content-Range') || '')) {
+                controller.abort();
+                return;
+            }
+            const version = (await response.text()).match(/<script id="fmo-web-update" data-release="([a-f0-9]{20})">/)?.[1];
+            if (!version) return;
+            pending = version === current ? '' : version;
+            // Foregrounding also refreshes the crew board and may open an alert.
+            // Give those handlers a chance to finish before checking for a safe view.
+            if (pending && document.getElementById('root')?.firstElementChild) retry = setTimeout(apply, 1250);
+            else apply();
+        } catch {
+            // An offline or failed check leaves the current copy usable.
+            lastCheck = 0;
+        } finally {
+            clearTimeout(timer);
+            checking = false;
+        }
+    }
+    const activity = () => { lastAction = Date.now(); };
+    for (const type of ['pointerdown','keydown','input','submit','crew-open','geodis-phone-notification']) {
+        window.addEventListener(type, activity, true);
+    }
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('pageshow', check);
+    window.addEventListener('online', check);
+    setInterval(check, 10 * 60 * 1000);
+    check();
+})();
+</script>
     <title>Final Mile Operations Dashboard</title>
     <style id="fmo-safe-edges">
     /* Paint the space behind the system icons and keep office controls clear of cutouts. */
