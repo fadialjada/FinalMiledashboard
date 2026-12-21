@@ -18686,12 +18686,29 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
             const age=start===null?-1:Date.now()-start;
             return age>=0?Math.floor(age/60000):null;
         }
+        // The 5:30 marker is a planning aid. It never creates a work session.
+        const morningRoute = row => !!String(row.driver||'').trim() &&
+            !isSameDayRoute({route:[row.route,row.serviceUnit].join(' ')}) && !/\bSASD\b/i.test([row.route,row.serviceUnit].join(' '));
+        const morningFlag = (row,date,work) => {
+            if(!morningRoute(row))return '';
+            if(work){
+                // Legacy sessions lack an ETA submission stamp. An earlier ETA clock
+                // warrants review only. It is never used as evidence of arrival.
+                const eta=row.driverEtaRosterId===work.rosterId?hosEtaMinutes(row.driverEta):null;
+                const start=hosEtaMinutes(taskDueInput(work.startedAt,ACTIVE_LOCATION_TIME_ZONE).slice(-5));
+                return work.startAfterEta || (work.startSource!=='dispatch' && eta!=null && start!=null && eta<start)?'Review start':'';
+            }
+            const local=taskDueInput(new Date().toISOString(),ACTIVE_LOCATION_TIME_ZONE);
+            return row.checkedIn || local>=date+'T05:30'?'Start missing':'';
+        };
         const hosDetails = (row,site,date,hours,live) => {
             const work=hosSession(row,site,date,hours.rosterId), reported=hosReportedAt(row,work,hours.rosterId);
             const clock=instant=>new Intl.DateTimeFormat('en-US',{timeZone:ACTIVE_LOCATION_TIME_ZONE,month:'short',day:'numeric',year:'numeric',
                 hour:'numeric',minute:'2-digit',second:'2-digit',timeZoneName:'short'}).format(new Date(instant));
             const lines=[];
-            if (work) lines.push(['Start',clock(work.startedAt)]);
+            if (work) lines.push([work.startSource==='dispatch'?'Start · Dispatch verified':'Start',clock(work.startedAt)]);
+            else if(morningRoute(row)) lines.push(['Default start','5:30 AM · No actual arrival recorded']);
+            if(work?.startAfterEta) lines.push(['Review start','Start was reported after the ETA.']);
             if (reported) lines.push(['I’ve arrived',clock(reported)]);
             if (work && row.driverArrivalRequestId) lines.push(['Return','Awaiting dispatch confirmation']);
             else if (work?.endedAt && row.checkedIn===true && hosInstant(row.driverReportedArrivalAt)) {
@@ -18707,9 +18724,13 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
         };
         const RouteHOSValue = ({row,site,date,lists,editing=false}) => {
             const hours=routeHOS(row,site,date,lists);
-            const live=useLiveDriverMinutes(row,hosSession(row,site,date,hours.rosterId));
+            const session=hosSession(row,site,date,hours.rosterId), flag=morningFlag(row,date,session);
+            const live=useLiveDriverMinutes(row,session);
             const details=useMemo(()=>hosDetails(row,site,date,hours,live),[row,site,date,hours.rosterId,hours.source,hours.minutes,live]);
-            const value=live!==null?<span className="inline-flex flex-col items-center tabular-nums whitespace-nowrap" data-hos-live="">
+            const value=flag?<span className="inline-flex flex-col items-center tabular-nums whitespace-nowrap" data-morning-flag="">
+                <span>{live!==null?hosDuration(live):hours.minutes==null?'—':hosTimeText(hours.minutes)+(hours.recorded?'':' est.')}</span>
+                <span className="text-[10px] leading-tight font-bold" style={{color:'var(--fmo-theme-warn,#efb248)'}}>{flag}</span>
+            </span>:live!==null?<span className="inline-flex flex-col items-center tabular-nums whitespace-nowrap" data-hos-live="">
                 <span>{hosDuration(live)}</span><span className="text-[10px] font-bold leading-tight" style={{color:'var(--fmo-theme-good,#57e0b7)'}}>Live</span>
             </span>:<span className="whitespace-nowrap tabular-nums">{hours.minutes==null?'—':hosTimeText(hours.minutes)}{hours.minutes!=null && hours.recorded && <span className="text-[9px] text-slate-400"> Actual</span>}</span>;
             if (editing) return <><span data-panel-screenshot-ignore="true"><RouteNameDetails detailsOverride={details} value="ⓘ"/></span><span className="hidden" data-panel-screenshot-only="true" data-panel-screenshot-display="inline">{value}</span></>;
@@ -18800,7 +18821,56 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
         {signal(activity.openedAt,'Alert opened','No tap recorded')}
     </>;
   };
-  const RouteDetailsCard = ({row,site,date,lists,locationName,onClose,assignment}) => {
+  function MorningEntry({row,site,date,driverId,work,uid,refresh}){
+    const action=useDriverStaffAction(true);
+    const [editing,setEditing]=useState(false),[time,setTime]=useState(''),[end,setEnd]=useState('');
+    const [confirmed,setConfirmed]=useState(false);
+    const [startOption,chooseStart]=useState(''),[endOption,chooseEnd]=useState('');
+    const zone=ACTIVE_LOCATION_TIME_ZONE;
+    const storedTime=work?taskDueInput(work.startedAt,zone).slice(-5):'';
+    const unchanged=work && storedTime===time;
+    const choices=unchanged?[work.startedAt]:driverArrivalOptions(date,time,zone);
+    const ends=driverArrivalOptions(date,end,zone);
+    const chosen=(list,option)=>list.length===1?list[0]:list.includes(option)?option:null;
+    const start=chosen(choices,startOption), finish=row.driverArrivedAt||chosen(ends,endOption);
+    const needsReturn=!!row.checkedIn && !row.driverArrivedAt;
+    const hasReturn=!!(row.driverArrivedAt || end || needsReturn);
+    const validation=!start?'Enter the verified arrival time.':Date.parse(start)>Date.now()?'Arrival cannot be in the future.':
+        hasReturn && !finish?'Enter the verified return time.':finish && (finish<=start || Date.parse(finish)>Date.now())?'Return must be after arrival and cannot be in the future.':'';
+    const input=(label,value,set,list,option,select)=><>
+        <label>{label}<input type="time" value={value} onChange={e=>{set(e.target.value);select('');setConfirmed(false);}}/></label>
+        {list.length>1&&<label>Local time<select value={option} onChange={e=>{select(e.target.value);setConfirmed(false);}}>
+            <option value="">Choose time zone</option>{list.map(iso=><option key={iso} value={iso}>{new Date(iso).toLocaleTimeString('en-US',{timeZone:zone,hour:'numeric',minute:'2-digit',timeZoneName:'short'})}</option>)}
+        </select></label>}
+    </>;
+    const save=e=>{
+        e.preventDefault();
+        if(!confirmed || validation || action.busy)return;
+        action.run(async current=>{
+            await driverStaffCall('driverDispatchHours',{site,date,routeId:String(row.id),driverId,verifiedStartAt:start,
+                ...(end?{verifiedReturnAt:finish}:{}),expectedStart:work?.startedAt??null,expectedEnd:row.driverArrivedAt??null,
+                expectedMinutes:row.driverWorkedMinutes??null,expectedCheckedIn:!!row.checkedIn},uid,current);
+            if(current()){setEditing(false);refresh?.();}
+            return 'Verified times saved.';
+        });
+    };
+    return <div className="ft-manage" data-morning-entry="">
+        {!editing?<button type="button" onClick={()=>{action.reset();setTime(storedTime);setEnd('');setConfirmed(false);chooseStart('');chooseEnd('');setEditing(true);}}>
+            {work?'Review or correct start':'Enter actual arrival'}
+        </button>:<form onSubmit={save}>
+            <strong>Verify driver times · {locationClockLabel()}</strong>
+            {input('Morning arrival',time,setTime,choices,startOption,chooseStart)}
+            {!row.driverArrivedAt&&input(needsReturn?'Warehouse return':'Return if back',end,setEnd,ends,endOption,chooseEnd)}
+            <span>{validation || (finish?'Recalculated HOS · '+hosDuration(Math.round((Date.parse(finish)-Date.parse(start))/60000)):'Hours will run until warehouse return.')}</span>
+            {row.driverWorkedMinutes!=null && <span>This replaces the saved HOS for this route.</span>}
+            <label><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>I verified the actual times for this driver.</label>
+            <div className="flex flex-wrap gap-2"><button type="submit" disabled={!!validation||!confirmed||action.busy}>{action.busy?'Saving…':'Save verified times'}</button>
+                <button type="button" disabled={action.busy} onClick={()=>{setEditing(false);action.reset();}}>Cancel</button></div>
+        </form>}
+        <DriverStaffStatus action={action}/>
+    </div>;
+  }
+  const RouteDetailsCard = ({row,site,date,lists,locationName,onClose,assignment,editorUid}) => {
             const dialog=useRef(null);
             const result=assignment?.trip||assignment?.error ? assignment : null;
             const retry=assignment.refresh;
@@ -18814,6 +18884,10 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
             const live=useLiveDriverMinutes(row,work);
             const times=assignment.trip ? assignment : null;
             const driverAt=tripClock(work?.startedAt || times?.driverAt,date);
+            const morning=morningRoute(row);
+            const due=morningFlag(row,date,work);
+            const canRecord=editorUid && morning && hours.rosterId && !row.driverArrivalRequestId &&
+                !row.driverAssignmentNeedsReview && (!row.driverRouteWork||work) && date<=new Date().toLocaleDateString('sv-SE',{timeZone:ACTIVE_LOCATION_TIME_ZONE});
             const helperAt=tripClock(times?.helperAt,date);
             const left=tripClock(times?.departureAt,date);
             const eta=routeCardETA(row,hours.rosterId || times?.driverId);
@@ -18828,7 +18902,7 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
             const waiting=result?.error?'Unavailable':!result?'Loading…':'';
             const progress=complete?'Route completed':left?'On the road':summary?summary:driverAt?'Preparing route':waiting?'Route details':
                 !row.driver?'Awaiting assignment':date>new Date().toLocaleDateString('sv-SE',{timeZone:ACTIVE_LOCATION_TIME_ZONE})?'Scheduled':'Awaiting driver start';
-            const duration=live!==null?hosDuration(live)+' · Live':hours.minutes==null?'Unavailable':hosDuration(hours.minutes)+(hours.recorded?' recorded':hours.etaMinutes!=null?' estimated':' planned');
+            const duration=live!==null?hosDuration(live)+' · Live':hours.minutes==null?'Unavailable':hosDuration(hours.minutes)+(due==='Review start'?' · Review':hours.recorded?' recorded':hours.etaMinutes!=null?' estimated':' planned');
             const driver=routeRosterDisplayName(row.driver),helper=routeRosterDisplayName(row.helper);
             const title=[row.serviceUnit,row.route].filter(Boolean).join(' · ')||'Route details';
             const shortDate=new Date(date+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'});
@@ -18859,8 +18933,12 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
                                     {assignment.replies?.[role.toLowerCase()]?.detail&&<span className="ft-stamp">{assignment.replies[role.toLowerCase()].detail}</span>}
                                 </span>
                             </div>
-                            <div><b className={time?'ft-ok':'ft-dim'}>{!name?'—':time||waiting||'No start recorded'}</b>
-                                <span>{role==='Driver'?'Driver start':'Helper start · Attendance only'}</span></div></div>)}
+                            <div><b className={time?'ft-ok':'ft-dim'}>{!name?'—':time||(role==='Driver'&&morning?'5:30 AM':waiting||'No start recorded')}</b>
+                                <span>{role==='Helper'?'Helper start · Attendance only':!morning?'Driver start':!time?'Default · Estimate':
+                                    due==='Review start'?'Start · Needs review':work?.startSource==='dispatch'?'Actual · Dispatch':'Actual · Driver start'}</span></div></div>)}
+                    {due&&<div className="ft-line"><span>Morning arrival</span><strong className="ft-late">{due==='Review start'?'Start later than ETA · Verify time':'Missing · Verify time'}</strong></div>}
+                    {canRecord&&<MorningEntry key={JSON.stringify([row.id,hours.rosterId,work?.startedAt,row.driverArrivedAt,row.driverWorkedMinutes,row.checkedIn])}
+                        row={row} site={site} date={date} driverId={hours.rosterId} work={work} uid={editorUid} refresh={retry}/>}
                     {assignment.trip?.scheduledDeparture&&<div className="ft-line"><span>Scheduled departure</span><strong>{formatTime(assignment.trip.scheduledDeparture)} · Warehouse time</strong></div>}
                     <div className="ft-line"><span>{helper?'Left warehouse · Both':'Left warehouse'}</span><strong>{left||waiting||'Not recorded'}</strong></div>
                     <div className="ft-line"><span>Return ETA</span><strong>{eta==null?'Not sent':hosClock(eta)}</strong></div>
@@ -22096,6 +22174,7 @@ function LeadershipAccessPage(){
                 if(!uid||auth.currentUser?.uid!==uid||data?.site!==site){setFeed(null);return;}
                 const idOf=(row,suffix)=>[data.day,row.key,suffix].join('|');
                 const items=[
+                    ...(data.missingStarts?.length?[{id:data.day+'|morning-check-in',warning:true,morning:data.missingStarts}]:[]),
                     ...data.missing.map(r=>({...r,id:idOf(r,r.scheduled),warning:true})),
                     ...data.reports.slice().sort((a,b)=>b.at.localeCompare(a.at)).map(r=>({...r,id:idOf(r,r.at)}))
                 ];
@@ -22152,13 +22231,22 @@ function LeadershipAccessPage(){
             return {items,receive,notices};
         }
         function DepartureNotice({item,zone,close}){
-            const {id,number,driver,helper,at,scheduled,warning}=item;
-            const time=warning?formatTime(scheduled):new Date(at).toLocaleTimeString('en-US',{timeZone:zone,hour:'numeric',minute:'2-digit',timeZoneName:'short'});
+            const {id,number,driver,helper,at,scheduled,warning,morning}=item;
+            const time=morning?'':warning?formatTime(scheduled):new Date(at).toLocaleTimeString('en-US',{timeZone:zone,hour:'numeric',minute:'2-digit',timeZoneName:'short'});
             useEffect(()=>{
                 if(!close||warning)return;
                 const timer=setTimeout(()=>close(id),8500);
                 return ()=>clearTimeout(timer);
             },[id,close,warning]);
+            if(morning)return <div role={close?'alert':undefined} data-morning-alert=""
+                className={close?'pointer-events-auto rounded-xl border border-amber-400 bg-slate-900 text-slate-100 p-4 shadow-xl':'border-b border-slate-800 px-4 py-3'}>
+                <div className="flex justify-between items-start gap-3">
+                    <strong className="text-amber-300">Verify morning arrivals · {morning.length}</strong>
+                    {close&&<button type="button" aria-label="Close morning arrival alert" className="text-lg leading-none p-1" onClick={()=>close(id)}>×</button>}
+                </div>
+                <div className="text-xs mt-1">5:30 AM · Warehouse time · Route Table → Details</div>
+                <ul className="max-h-44 overflow-auto text-sm mt-2">{morning.map((r,i)=><li key={i}>{r.number} · {r.driver} · {r.review?'Check start':'Start missing'}</li>)}</ul>
+            </div>;
             return <div role={close?(warning?'alert':'status'):undefined} data-departure={warning?'missing':'reported'}
                 className={close?'pointer-events-auto rounded-xl border shadow-xl bg-slate-900 text-slate-100 '+(warning?'border-amber-400 p-5':'border-slate-600 px-4 py-3'):'border-b border-slate-800 px-4 py-3'}>
                 <div className="flex items-start justify-between gap-3">
@@ -28936,7 +29024,7 @@ function LeadershipAccessPage(){
                                                                 );
                                                             })}
                                                 {!isEditing && <td className="px-2 py-1 whitespace-nowrap text-center" data-panel-screenshot-ignore="true" data-dashboard-edit-ignore="true" style={{borderBottom:'1px solid #334155'}}>
-                                                    <RouteDetailsLink assignment={assignment} key={JSON.stringify([user?.uid,ACTIVE_LOCATION,activeDate,row.id,row.driver,row.helper,row.driverRosterId,row.helperRosterId])}
+                                                    <RouteDetailsLink assignment={assignment} editorUid={!isLoading&&canEditSection('routes')&&accountCanAction(user,'routes','edit')?user?.uid:null} key={JSON.stringify([user?.uid,ACTIVE_LOCATION,activeDate,row.id,row.driver,row.helper,row.driverRosterId,row.helperRosterId])}
                                                         row={row} site={ACTIVE_LOCATION} date={activeDate} lists={masterLists} locationName={locationName}/>
                                                 </td>}
                                                             {isEditing && (
