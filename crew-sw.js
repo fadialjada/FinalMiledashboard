@@ -3,6 +3,7 @@
 const CACHE='final-mile-web-alerts-v1';
 const openKey=new URL('./.fm-notification-open',self.registration.scope).href;
 const messages={
+  morningStart:['Good morning!','Please tap Start Day when you arrive at the warehouse.'],
   managerMessage:['Manager message','Open Final Mile to read the message.'],
   assignment:['New route assignment','Open My Day to review and confirm.'],
   update:['Your assignment changed','Open My Day to see what changed.'],
@@ -47,7 +48,9 @@ self.addEventListener('push',event=>{
   try{p=event.data.json();}catch{}
   if(p?.v!==1||!Object.hasOwn(messages,p.kind)||!/^[a-f0-9]{64}$/.test(p.binding||''))p={};
   // Keep the assignment destination on older Home Screen installations as well.
-  const [title,fallback]=p.kind==='assignment' && p.reminder===true
+  const [title,fallback]=p.kind==='morningStart' && typeof p.title==='string' && typeof p.body==='string'
+    ? [p.title.slice(0,60),p.body.slice(0,350)]
+    : p.kind==='assignment' && p.reminder===true
     ? ['Assignment reminder','Open My Day to confirm or decline your route.']
     : messages[p.kind]||['Final Mile','Open the app to see your update.'];
   const count=(n,label)=>n+' '+label+(n===1?'':'s');
