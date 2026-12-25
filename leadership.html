@@ -353,7 +353,7 @@ const firebaseConfig={
             messagingSenderId:"702267156117",
             appId:"1:702267156117:web:f483b24ed92e9f567b5d9c"
         };
-const ownerAccounts=new Map([['9BdsuIRx3nNG3QrhEi8hjdgXGXz2','fadi.aljada@geodis.com'],['6Pzcze63B8PxQOgwUqNk08VAt6f2','fadi.aljada@gmail.com']]);
+const ownerAccounts=new Map([['9BdsuIRx3nNG3QrhEi8hjdgXGXz2','fadi.aljada@outlook.com'],['6Pzcze63B8PxQOgwUqNk08VAt6f2','fadi.aljada@gmail.com']]);
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app),functions=getFunctions(app,'us-central1');
 const callOverview=httpsCallable(functions,'leadershipOverview',{timeout:120000}),callAccess=httpsCallable(functions,'leadershipAccess');
 const C=LeadershipCore,$=id=>document.getElementById('leadership-'+id),esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

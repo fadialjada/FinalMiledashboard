@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <script id="fmo-web-update" data-release="bc88a8c0191b7d16bec5">
+    <script id="fmo-web-update" data-release="7b221fb6fd52cf478fa8">
 // Inline in the web page only. A release is the content of the page, not a date.
 // Check its small header independently of Safari's page and history caches.
 (() => {
@@ -12014,7 +12014,7 @@ html[data-dashboard-theme=grey] #fm-route-grid{--fr-page:#191a1c;--fr-fill:#2628
         const TEAM_UIDS = new Set([OWNER_UID, '9BdsuIRx3nNG3QrhEi8hjdgXGXz2', '0lydQXs1YggMpbN7IpVUBhM2Q1C2',
             '8LDjZnhNd0XnkE2kPeL0tXLhImh2', 'XKs6jvncmtOH1vXIRuCLnN6zihh1',
             '79ko6RLyjbhlUClcMcw66lKmNg22', 'rlSdxiVJCIYO9fPTyzPyIFJJUEm2']);
-        const MASTER_ADMIN_ACCOUNTS = new Map([[OWNER_UID,'fadi.aljada@gmail.com'],['9BdsuIRx3nNG3QrhEi8hjdgXGXz2','fadi.aljada@geodis.com']]);
+        const MASTER_ADMIN_ACCOUNTS = new Map([[OWNER_UID,'fadi.aljada@gmail.com'],['9BdsuIRx3nNG3QrhEi8hjdgXGXz2','fadi.aljada@outlook.com']]);
         const MASTER_ADMIN_EMAILS = new Set(MASTER_ADMIN_ACCOUNTS.values());
         const normalizedLoginEmail = value => String(value || '').trim().toLowerCase();
         const isMasterAdminEmail = value => MASTER_ADMIN_EMAILS.has(normalizedLoginEmail(value));
@@ -24855,7 +24855,7 @@ function LeadershipAccessPage(){
                             setUser(null);setAuthReady(true);setIsLoading(false);
                             setAuthError('Open the Android app to sign in to your portal.');return;
                         }
-                        if(isMasterAdminEmail(firebaseUser.email)&&!isOwnerAccount(firebaseUser)){
+                        if((isMasterAdminUid(firebaseUser.uid)||isMasterAdminEmail(firebaseUser.email))&&!isOwnerAccount(firebaseUser)){
                             setUser(null);setAuthReady(true);setIsLoading(false);
                             setAuthError('This owner email is reserved for your two approved Firebase sign-in accounts. Sign in with the existing approved account; this account ID does not match.');
                             signOut(auth).catch(console.error);return;
