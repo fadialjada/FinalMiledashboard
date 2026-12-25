@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <script id="fmo-web-update" data-release="de3ef221cf4cbb81d37b">
+    <script id="fmo-web-update" data-release="bc88a8c0191b7d16bec5">
 // Inline in the web page only. A release is the content of the page, not a date.
 // Check its small header independently of Safari's page and history caches.
 (() => {
@@ -12009,11 +12009,12 @@ html[data-dashboard-theme=grey] #fm-route-grid{--fr-page:#191a1c;--fr-fill:#2628
             if (dirty) return { label: 'Unsaved changes', color: 'text-amber-300', icon: 'edit', detail: 'Your edits still need to be saved.' };
             return { label: 'Saved', color: 'text-emerald-400', icon: 'saved', detail: 'The database has confirmed the saved data.' };
         };
-        const OWNER_UID = '9BdsuIRx3nNG3QrhEi8hjdgXGXz2';
-        const TEAM_UIDS = new Set([OWNER_UID, '6Pzcze63B8PxQOgwUqNk08VAt6f2', '0lydQXs1YggMpbN7IpVUBhM2Q1C2',
+        // The first owner receives new team updates. Keep each identity bound to its own login.
+        const OWNER_UID = '6Pzcze63B8PxQOgwUqNk08VAt6f2';
+        const TEAM_UIDS = new Set([OWNER_UID, '9BdsuIRx3nNG3QrhEi8hjdgXGXz2', '0lydQXs1YggMpbN7IpVUBhM2Q1C2',
             '8LDjZnhNd0XnkE2kPeL0tXLhImh2', 'XKs6jvncmtOH1vXIRuCLnN6zihh1',
             '79ko6RLyjbhlUClcMcw66lKmNg22', 'rlSdxiVJCIYO9fPTyzPyIFJJUEm2']);
-        const MASTER_ADMIN_ACCOUNTS = new Map([[OWNER_UID,'fadi.aljada@geodis.com'],['6Pzcze63B8PxQOgwUqNk08VAt6f2','fadi.aljada@gmail.com']]);
+        const MASTER_ADMIN_ACCOUNTS = new Map([[OWNER_UID,'fadi.aljada@gmail.com'],['9BdsuIRx3nNG3QrhEi8hjdgXGXz2','fadi.aljada@geodis.com']]);
         const MASTER_ADMIN_EMAILS = new Set(MASTER_ADMIN_ACCOUNTS.values());
         const normalizedLoginEmail = value => String(value || '').trim().toLowerCase();
         const isMasterAdminEmail = value => MASTER_ADMIN_EMAILS.has(normalizedLoginEmail(value));
@@ -12022,7 +12023,9 @@ html[data-dashboard-theme=grey] #fm-route-grid{--fr-page:#191a1c;--fr-fill:#2628
         const isOwnerAccount = account => Boolean(account?.uid && MASTER_ADMIN_ACCOUNTS.has(account.uid)
             && MASTER_ADMIN_ACCOUNTS.get(account.uid) === normalizedLoginEmail(account.email));
         const isProtectedMasterAdminProfile = account => Boolean(account?.uid && MASTER_ADMIN_ACCOUNTS.has(account.uid));
-        const canManageRingSettings = account => account?.uid === OWNER_UID && isOwnerAccount(account);
+        const isPrimaryOwner = account => account?.uid === OWNER_UID && isOwnerAccount(account);
+        const canManageRingSettings = isPrimaryOwner;
+        const ownerRank = account => account.uid === OWNER_UID ? 0 : isMasterAdminUid(account.uid) ? 1 : 2;
         const isMasterAdminUid = uid => Boolean(uid && MASTER_ADMIN_ACCOUNTS.has(uid));
         const validateNewLogin = draft => {
             const name = String(draft.name || '').trim(), email = String(draft.email || '').trim();
@@ -12517,7 +12520,7 @@ html[data-dashboard-theme=grey] #fm-route-grid{--fr-page:#191a1c;--fr-fill:#2628
         const DEFAULT_STAFF_PERMISSIONS = Object.fromEntries(PERMISSION_OPTIONS.map(([key]) =>
             [key, ['overview', 'routes', 'metrics', 'shiftNotes', 'office', 'contractorPlan', 'preload', 'chat'].includes(key)]));
         const DEFAULT_ACCOUNT_NAMES = {
-            '9BdsuIRx3nNG3QrhEi8hjdgXGXz2': 'Fadi', '0lydQXs1YggMpbN7IpVUBhM2Q1C2': 'Andrea',
+            [OWNER_UID]: 'Fadi', '9BdsuIRx3nNG3QrhEi8hjdgXGXz2': 'Fadi', '0lydQXs1YggMpbN7IpVUBhM2Q1C2': 'Andrea',
             '8LDjZnhNd0XnkE2kPeL0tXLhImh2': 'Emily', 'XKs6jvncmtOH1vXIRuCLnN6zihh1': 'Ariam',
             '79ko6RLyjbhlUClcMcw66lKmNg22': 'Joshua', 'rlSdxiVJCIYO9fPTyzPyIFJJUEm2': 'Travis'
         };
@@ -12590,7 +12593,7 @@ html[data-dashboard-theme=grey] #fm-route-grid{--fr-page:#191a1c;--fr-fill:#2628
         };
         const normalizeAccessProfile = (uid, saved) => ({ ...defaultAccessProfile(uid), ...saved, uid,
             enabled: (auth.currentUser?.uid===uid && isOwnerAccount(auth.currentUser)) || (saved ? saved.enabled === true : TEAM_UIDS.has(uid)),
-            email: auth.currentUser?.uid===uid && isOwnerAccount(auth.currentUser) ? auth.currentUser.email : String(saved?.email||MASTER_ADMIN_ACCOUNTS.get(uid)||''),
+            email: auth.currentUser?.uid===uid && isOwnerAccount(auth.currentUser) ? auth.currentUser.email : String(MASTER_ADMIN_ACCOUNTS.get(uid)||saved?.email||''),
             name: String(MASTER_ADMIN_ACCOUNTS.has(uid) ? (ownerAuthName(uid) || (saved?.name && saved.name !== 'Master Admin' ? saved.name : 'Fadi')) : saved?.name || DEFAULT_ACCOUNT_NAMES[uid] || ''),
             recentDeletion:RecentDeletion.normalize(saved?.recentDeletion),
             permissions: saved ? Object.fromEntries(PERMISSION_OPTIONS.map(([key]) => [key, saved.sectionActions?.[key] ? saved.sectionActions[key].view===true && ['add','edit','delete'].some(action=>saved.sectionActions[key][action]===true) : saved.permissions?.[key]===true])) : { ...DEFAULT_STAFF_PERMISSIONS },
@@ -12744,7 +12747,7 @@ html[data-dashboard-theme=grey] #fm-route-grid{--fr-page:#191a1c;--fr-fill:#2628
         const getTaskRecipientUids = (task, account, canManage = canManageLocationRecords(account)) => {
             const assigned = getTaskAssignedUids(task);
             if (canManage) return assigned;
-            return [...new Set([OWNER_UID, task.createdByUid, ...assigned].filter(uid => uid && uid !== account?.uid))];
+            return [...new Set([OWNER_UID, ...assigned].filter(uid => uid && uid !== account?.uid))];
         };
         const getTaskEventRecipients = event => Array.isArray(event.recipientUids) ? event.recipientUids : [event.recipientUid];
         const TEAM_TASK_FIELDS = ['id', 'title', 'instructions', 'assignedUid', 'assignedName', 'assignedUids', 'assignedNames', 'dueAt', 'status', 'createdAt', 'createdByUid', 'createdBy', 'updatedAt', 'updatedByUid', 'updatedBy', 'events', '_auditId'];
@@ -12786,7 +12789,7 @@ html[data-dashboard-theme=grey] #fm-route-grid{--fr-page:#191a1c;--fr-fill:#2628
         };
         const getTeamTaskNotifications = (tasks, uid, readIds = [], canManage = false) => {
             const read = new Set(readIds);
-            return tasks.flatMap(task => (task.events || []).filter(event => (canManage || isTaskAssignedTo(task, uid)) && (getTaskEventRecipients(event).includes(uid) || (isMasterAdminUid(uid)&&getTaskEventRecipients(event).includes(OWNER_UID))) && event.authorUid !== uid && !read.has(event.id))
+            return tasks.flatMap(task => (task.events || []).filter(event => (canManage || isTaskAssignedTo(task, uid)) && (getTaskEventRecipients(event).includes(uid) || (isMasterAdminUid(uid)&&getTaskEventRecipients(event).some(isMasterAdminUid))) && event.authorUid !== uid && !read.has(event.id))
                 .map(event => ({ ...event, taskId: task.id, title: task.title }))).sort((a, b) => b.timestamp.localeCompare(a.timestamp));
         };
         const getTaskWaitingUids = task => {
@@ -15878,7 +15881,7 @@ const getPreloadArrivalAlerts = ({rows=[],notes=[],schedule={},dateKey,clock})=>
         // Keep every keystroke local to the composer instead of rendering the dashboard.
         // Owner-only, on-demand original sends. Archive rows never enter the live message,
         // mention, typing, receipt, unread or notification pipelines.
-        const teamHistoryAccess = account => isOwnerAccount(account) && account.uid === OWNER_UID;
+        const teamHistoryAccess = isPrimaryOwner;
         const teamHistoryLink = hash => {
             const m = /^#team-chat-history=(\d{4}-\d\d-\d\d)T(\d\d:\d\d:\d\d),(\d\d:\d\d:\d\d)$/.exec(hash);
             return m ? {day:m[1],from:m[2],to:m[3]} : null;
@@ -15900,7 +15903,7 @@ const getPreloadArrivalAlerts = ({rows=[],notes=[],schedule={},dateKey,clock})=>
                         || !m.authorUid || m.authorUid!==event.actorUid || typeof m.timestamp!=='string') continue;
                     const time=Date.parse(m.timestamp);
                     if(!Number.isFinite(time) || time<start || time>=end || rows.has(m.id)) continue;
-                    rows.set(m.id,{id:m.id,author:m.author,mine:m.authorUid===OWNER_UID,time,text:m.text});
+                    rows.set(m.id,{id:m.id,author:m.author,mine:m.authorUid===auth.currentUser?.uid,time,text:m.text});
                 }
             }
             return [...rows.values()].sort((a,b)=>a.time-b.time);
@@ -18670,8 +18673,8 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
             }
             if(tasksLoaded) for(const task of tasks) {
                 if(task.status==='completed') continue;
-                const events=task.events || [], request=[...events].reverse().find(event=>event.type==='update-request' && event.authorUid===OWNER_UID);
-                const requested=request ? (request.recipientUids || [request.recipientUid]).filter(uid=>uid && uid!==OWNER_UID) : [];
+                const events=task.events || [], request=[...events].reverse().find(event=>event.type==='update-request' && isMasterAdminUid(event.authorUid));
+                const requested=request ? (request.recipientUids || [request.recipientUid]).filter(uid=>uid && uid!==request.authorUid) : [];
                 const pending=requested.filter(uid=>!events.some((event,index)=>index>events.indexOf(request) && event.authorUid===uid && ['update','status'].includes(event.type) && Date.parse(event.timestamp)>=Date.parse(request.timestamp)));
                 const awaiting=request && pending.length && nowMs>=Date.parse(request.timestamp)+config.rules.taskAttention.delayMinutes*60000;
                 const overdue=Number.isFinite(Date.parse(task.dueAt)) && nowMs>Date.parse(task.dueAt);
@@ -26437,7 +26440,7 @@ function LeadershipAccessPage(){
                     const profiles=isAdminUser?new Map([...TEAM_UIDS].map(uid=>[uid,normalizeAccessProfile(uid,null)])):new Map();
                     snapshot.forEach(item=>{if(!isAdminUser&&isMasterAdminUid(item.id))return;const profile=normalizeAccessProfile(item.id,item.data());profiles.set(item.id,profile);if(!isMasterAdminUid(item.id))accessProfilesCache.set(item.id,profile);});
                     if(isOwnerAccount(auth.currentUser))profiles.set(auth.currentUser.uid,normalizeAccessProfile(auth.currentUser.uid,profiles.get(auth.currentUser.uid)));
-                    setManagedAccounts([...profiles.values()].sort((a,b)=>isProtectedMasterAdminProfile(a)?-1:isProtectedMasterAdminProfile(b)?1:a.name.localeCompare(b.name)));setManagerRecipientsLoaded(true);
+                    setManagedAccounts([...profiles.values()].sort((a,b)=>ownerRank(a)-ownerRank(b)||a.name.localeCompare(b.name)));setManagerRecipientsLoaded(true);
                 },error=>{setManagedAccounts([]);setSettingsError('The user-management directory is unavailable. Matching database rules are required.');});
             },[user?.uid,canManageUserAccounts,isAdminUser,settingsReady,locationEnabled]);
             useEffect(() => {
@@ -30641,7 +30644,7 @@ function LeadershipAccessPage(){
                                                 <div className="flex flex-wrap gap-3"><button ref={userDeletionConfirmRef} type="button" onClick={confirmUserDeletion} disabled={settingsBusy || !settingsReady} className="rounded-lg bg-rose-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-40">{settingsBusy ? 'Deleting…' : 'Delete user'}</button><button type="button" onClick={() => setUserToDelete(null)} disabled={settingsBusy} className="rounded-lg border border-slate-600 px-4 py-2 text-xs font-bold text-slate-300">Cancel deletion</button></div>
                                             </div>}
                                             <div className="grid gap-3 sm:grid-cols-2">
-                                                {currentDashboardAccounts.map(account => <div key={account.uid} className="min-w-0 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-700 bg-slate-800/40 p-4"><div className="min-w-0 flex-1"><div className="text-sm font-bold text-slate-100 break-words">{masterLists.nameOverrides?.[account.uid] || account.name || 'Team member'}</div><div className="text-xs text-slate-400 mt-1 break-all">{account.email || (isProtectedMasterAdminProfile(account) ? 'Protected account' : 'Team account')}</div><div className={`text-xs mt-2 ${account.enabled ? 'text-emerald-300' : 'text-rose-300'}`}>{isProtectedMasterAdminProfile(account) ? (account.uid===user.uid ? 'You' : 'Protected account') : account.enabled ? (administratorRoles[account.uid]?.enabled||account.isUserAdmin?'Admin · user management':'Team user · assigned permissions only') : 'Access removed'}</div></div><div className="flex min-w-0 max-w-full flex-wrap gap-2"><button type="button" disabled={(isProtectedMasterAdminProfile(account)||(!isAdminUser&&(account.uid===user.uid||account.isUserAdmin))) || settingsBusy || !settingsReady} onClick={() => { setPasswordResetDraft(null); setUserToDelete(null); setAccountDraft({ ...account, permissions: { ...account.permissions }, administrator:administratorRoles[account.uid]?.enabled===true, isNew: false }); setSettingsError(''); setSettingsMessage(''); }} className="rounded-lg border border-slate-600 px-3 py-2 text-xs font-bold text-slate-300 hover:text-white disabled:opacity-30">{isProtectedMasterAdminProfile(account) ? 'Protected' : 'Manage'}</button>{isAdminUser&&<button type="button" aria-label={'Change password for ' + (masterLists.nameOverrides?.[account.uid] || account.name || 'user')} disabled={settingsBusy || !settingsReady} onClick={() => openPasswordReset(account)} className="rounded-lg border border-slate-600 px-3 py-2 text-xs font-bold text-slate-300 hover:text-white disabled:opacity-40">Change password</button>}{!isProtectedMasterAdminProfile(account) && (isAdminUser||(!account.isUserAdmin&&account.uid!==user.uid)) && <button type="button" aria-label={'Delete ' + (masterLists.nameOverrides?.[account.uid] || account.name || 'user')} disabled={settingsBusy || !settingsReady} onClick={() => { setPasswordResetDraft(null); setAccountDraft(null); setUserToDelete(account); setSettingsError(''); setSettingsMessage(''); }} className="rounded-lg border border-rose-400/40 px-3 py-2 text-xs font-bold text-rose-300 hover:bg-rose-950/30 disabled:opacity-40">Delete</button>}</div></div>)}
+                                                {currentDashboardAccounts.map(account => <div key={account.uid} className="min-w-0 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-700 bg-slate-800/40 p-4"><div className="min-w-0 flex-1"><div className="text-sm font-bold text-slate-100 break-words">{masterLists.nameOverrides?.[account.uid] || account.name || 'Team member'}</div><div className="text-xs text-slate-400 mt-1 break-all">{account.email || (isProtectedMasterAdminProfile(account) ? 'Protected account' : 'Team account')}</div><div className={`text-xs mt-2 ${account.enabled ? 'text-emerald-300' : 'text-rose-300'}`}>{isProtectedMasterAdminProfile(account) ? ((account.uid===OWNER_UID ? 'Primary owner · Full control' : 'Secondary owner') + (account.uid===user.uid ? ' · You' : '')) : account.enabled ? (administratorRoles[account.uid]?.enabled||account.isUserAdmin?'Admin · user management':'Team user · assigned permissions only') : 'Access removed'}</div></div><div className="flex min-w-0 max-w-full flex-wrap gap-2"><button type="button" disabled={(isProtectedMasterAdminProfile(account)||(!isAdminUser&&(account.uid===user.uid||account.isUserAdmin))) || settingsBusy || !settingsReady} onClick={() => { setPasswordResetDraft(null); setUserToDelete(null); setAccountDraft({ ...account, permissions: { ...account.permissions }, administrator:administratorRoles[account.uid]?.enabled===true, isNew: false }); setSettingsError(''); setSettingsMessage(''); }} className="rounded-lg border border-slate-600 px-3 py-2 text-xs font-bold text-slate-300 hover:text-white disabled:opacity-30">{isProtectedMasterAdminProfile(account) ? 'Protected' : 'Manage'}</button>{isAdminUser&&<button type="button" aria-label={'Change password for ' + (masterLists.nameOverrides?.[account.uid] || account.name || 'user')} disabled={settingsBusy || !settingsReady} onClick={() => openPasswordReset(account)} className="rounded-lg border border-slate-600 px-3 py-2 text-xs font-bold text-slate-300 hover:text-white disabled:opacity-40">Change password</button>}{!isProtectedMasterAdminProfile(account) && (isAdminUser||(!account.isUserAdmin&&account.uid!==user.uid)) && <button type="button" aria-label={'Delete ' + (masterLists.nameOverrides?.[account.uid] || account.name || 'user')} disabled={settingsBusy || !settingsReady} onClick={() => { setPasswordResetDraft(null); setAccountDraft(null); setUserToDelete(account); setSettingsError(''); setSettingsMessage(''); }} className="rounded-lg border border-rose-400/40 px-3 py-2 text-xs font-bold text-rose-300 hover:bg-rose-950/30 disabled:opacity-40">Delete</button>}</div></div>)}
                                             </div>
                                             {deletedDashboardAccounts.length > 0 && <div className="space-y-3 border-t border-slate-700 pt-4"><button type="button" aria-expanded={showDeletedUsers} onClick={() => setShowDeletedUsers(value => !value)} className="text-xs font-bold text-slate-300 hover:text-white">{showDeletedUsers ? 'Hide' : 'Show'} deleted users ({deletedDashboardAccounts.length})</button>{showDeletedUsers && <><p className="text-xs text-slate-400">These users have no dashboard access. Restore opens their permissions for review before you save.</p><div className="grid gap-3 sm:grid-cols-2">{deletedDashboardAccounts.map(account => <div key={account.uid} className="min-w-0 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-700 p-4"><div className="min-w-0 flex-1"><div className="text-sm font-bold text-slate-300 break-words">{masterLists.nameOverrides?.[account.uid] || account.name || 'Team member'}</div><div className="mt-1 text-xs text-slate-400 break-all">{account.email || 'Team account'}</div><div className="mt-2 text-xs text-rose-300">Deleted from dashboard · access blocked</div></div><button type="button" aria-label={'Restore ' + (masterLists.nameOverrides?.[account.uid] || account.name || 'user')} disabled={settingsBusy || !settingsReady} onClick={() => { setPasswordResetDraft(null); setUserToDelete(null); setAccountDraft({ ...account, enabled:true, permissions:{...account.permissions}, administrator:administratorRoles[account.uid]?.enabled===true, isNew:false, restoringDashboardAccess:true }); setSettingsError(''); setSettingsMessage(''); }} className="shrink-0 rounded-lg border border-slate-600 px-3 py-2 text-xs font-bold text-slate-300 hover:text-white disabled:opacity-40">Restore</button></div>)}</div></>}</div>}
                                             {accountDraft && <div className="rounded-xl border border-indigo-400/40 bg-slate-800/50 p-4 space-y-4">
