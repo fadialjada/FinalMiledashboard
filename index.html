@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <script id="fmo-web-update" data-release="7b221fb6fd52cf478fa8">
+    <script id="fmo-web-update" data-release="cfe1a2aafdf7d8172482">
 // Inline in the web page only. A release is the content of the page, not a date.
 // Check its small header independently of Safari's page and history caches.
 (() => {
@@ -9348,6 +9348,56 @@ html[data-dashboard-theme=grey] #fm-route-grid{--fr-page:#191a1c;--fr-fill:#2628
 }
 @media(max-width:1500px){#fm-route-grid{--fr-gap:6px}#fm-route-grid table{font-size:12px}#fm-route-grid .fr-key span{font-size:12px}#fm-route-grid .fr-key>div{gap:7px 12px}}
 @media(max-width:780px){#fm-route-grid .fr-key{padding:10px}#fm-route-grid .fr-key b{flex-basis:100%}#fm-route-grid .fr-tabs{gap:3px 15px}#fm-route-grid .fr-tabs button{font-size:12px}#fm-route-grid .fr-search{width:100%}#fm-route-grid .fr-search input{width:100%}#fm-route-grid .fr-scroll{max-height:60vh}}
+[data-route-panel=edit] .fr-phase{
+ --fr-page:var(--fmo-theme-page,#0c172a);--fr-fill:var(--fmo-theme-card,#101f37);--fr-hover:var(--fmo-theme-raised,#20354f);
+ --fr-head:var(--fmo-theme-header,#162e50);--fr-line:var(--fmo-theme-line,#38526d);--fr-ink:var(--fmo-theme-ink,#eff6ff);
+ --fr-sub:var(--fmo-theme-muted,#b6c7de);--fr-info:var(--fmo-theme-info,#92caff);--fr-ok:var(--fmo-theme-good,#84e3ab);
+ --fr-wait:var(--fmo-theme-warn,#efc56c);--fr-tint:var(--fmo-theme-infoBg,#173555);--fr-tint-ok:var(--fmo-theme-goodBg,#183e3b);
+ --fr-tint-wait:var(--fmo-theme-warnBg,#403324);--fr-gap:clamp(6px,.56vw,11px);
+}
+html[data-dashboard-theme=grey] [data-route-panel=edit] .fr-phase{--fr-page:#191a1c;--fr-fill:#26282b;--fr-head:#202225;--fr-hover:#333638;--fr-line:#434548;--fr-ink:#f4f6f8;--fr-sub:#b7bdc6;--fr-info:#8bc4ff;--fr-ok:#6dddb1;--fr-wait:#f8be67;--fr-tint:#303941;--fr-tint-ok:#263b33;--fr-tint-wait:#403629}
+@media(max-width:1320px){#fm-route-grid table:has(.fr-phase){--fr-gap:5px}}
+:is(#fm-route-grid,[data-route-panel=edit]) .fr-phase{display:flex;align-items:center;min-width:max-content;white-space:nowrap;font-size:12px;font-weight:650}
+:is(#fm-route-grid,[data-route-panel=edit]) .fr-phase .fr-phase-badge{display:flex;flex:1 0 auto;flex-flow:row nowrap;align-items:center;gap:5px;white-space:nowrap;min-width:148px;min-height:30px;padding:0 2px;font:inherit;text-align:left;line-height:16px;appearance:none;background:transparent!important;box-shadow:none!important;border:0!important;border-radius:0!important;color:var(--fr-sub)!important}
+:is(#fm-route-grid,[data-route-panel=edit]) .fr-phase button.fr-phase-badge{cursor:pointer}
+:is(#fm-route-grid,[data-route-panel=edit]) .fr-phase[data-phase=road] .fr-phase-badge{color:var(--fr-ink)!important}
+:is(#fm-route-grid,[data-route-panel=edit]) .fr-phase[data-phase=completed] .fr-phase-badge{color:var(--fr-info)!important}
+:is(#fm-route-grid,[data-route-panel=edit]) .fr-phase[data-phase=checked] .fr-phase-badge{color:var(--fr-ok)!important}
+:is(#fm-route-grid,[data-route-panel=edit]) .fr-phase button.fr-phase-badge:focus-visible{outline:2px solid var(--fr-info);outline-offset:1px}
+:is(#fm-route-grid,[data-route-panel=edit]) .fr-phase button.fr-phase-badge:hover span{text-decoration:underline;text-underline-offset:3px}
+:is(#fm-route-grid,[data-route-panel=edit]) .fr-phase .fr-chevron{color:var(--fr-sub);flex:none;margin-left:auto}
+:is(#fm-route-grid,[data-route-panel=edit]) .fr-phase [aria-expanded=true] .fr-chevron{transform:rotate(180deg)}
+:is(#fm-route-grid,[data-route-panel=edit]) .fr-phase small{color:var(--fr-wait);border-inline-start:1px solid var(--fr-line);padding-inline-start:5px;font-size:11px;line-height:14px;font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums}
+#fm-route-grid tbody td [data-indicator=issue]{white-space:nowrap;max-width:none}
+.fr-phase-icon{display:inline-block;flex:none;vertical-align:middle}
+dialog.fm-trip .ft-status[data-phase]{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:0;color:var(--fmo-theme-muted,#b6c7de);background:transparent;border-radius:0}
+dialog.fm-trip .ft-status[data-phase=road]{color:var(--fmo-theme-ink,#eff6ff)}
+dialog.fm-trip .ft-status[data-phase=completed]{color:var(--fmo-theme-info,#9ad6ff)}
+dialog.fm-trip .ft-status[data-phase=checked]{color:var(--fmo-theme-good,#8ef3cf)}
+dialog.fm-trip .ft-line .fr-overdue{color:var(--fmo-theme-warn,#ffca65)}
+.fr-phase-menu{position:fixed;z-index:2147483600;width:192px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto;box-sizing:border-box;background:var(--fr-fill,#11223a);border:1px solid var(--fr-line,#38526d);border-radius:9px;padding:5px;box-shadow:0 10px 25px #0004}
+.fr-phase-menu button[role=menuitem]{display:flex;align-items:center;gap:10px;font:600 13px "Segoe UI",sans-serif;text-align:left;appearance:none;cursor:pointer;color:var(--fr-ink,#eff6ff)!important;background:transparent!important;border:0!important;width:100%;height:38px;padding:0 10px;box-shadow:none;border-radius:4px}
+.fr-phase-menu button[role=menuitem][data-phase=completed]{color:var(--fr-info,#9ad6ff)!important}
+.fr-phase-menu button[role=menuitem][data-phase=checked]{color:var(--fr-ok,#8ef3cf)!important}
+.fr-phase-menu button[role=menuitem]:enabled:is(:focus,:hover){background:var(--fr-tint,#1a3655)!important;outline:none}
+.fr-phase-menu button[role=menuitem]:disabled{opacity:.52;cursor:default}
+.fr-phase-menu .fr-phase-unavailable{padding:8px 10px;color:var(--fr-ink,#eff6ff);font:500 12px/1.45 "Segoe UI",system-ui,sans-serif;white-space:normal}
+
+#fm-route-grid tbody tr[data-overdue=true]{--row-fill:color-mix(in srgb,var(--fr-wait) 8%,var(--fr-fill))}
+#fm-route-grid .fr-loadout{display:flex;flex-flow:row nowrap;align-items:center;gap:16px;max-width:100%;overflow-x:auto;white-space:nowrap;padding:4px 2px 11px;font-size:13px;color:var(--fr-sub)}
+#fm-route-grid .fr-loadout b{color:var(--fr-ink)}
+#fm-route-grid .fr-loadout strong{color:var(--fr-wait);font-weight:650}
+dialog.fm-trip.fr-dispatch{max-width:min(92vw,410px)}
+.fr-dispatch .fr-entry{display:grid;gap:16px;padding:20px;font-size:14px;line-height:1.45}
+.fr-dispatch .fr-entry label{display:grid;gap:6px;font-weight:600}
+.fr-dispatch .fr-entry :is(input,select){min-width:0;width:100%;box-sizing:border-box;color:var(--fmo-theme-ink,#eff6ff);background:var(--fmo-theme-page,#0c172a);border:1px solid var(--fmo-theme-line,#38526d)!important;border-radius:7px;font:inherit;padding:10px}
+.fr-dispatch [role=alert]{color:var(--fmo-theme-bad,#ffaaa0)}
+.fr-dispatch .fr-entry-actions{display:flex;gap:12px;justify-content:flex-end}
+.fr-dispatch .fr-entry-actions button{padding:9px 15px;border-radius:8px;cursor:pointer;font-weight:650}
+.fr-dispatch .fr-entry-actions button:last-child{color:white;background:#2265be}
+.fr-dispatch button:disabled{opacity:.48;cursor:default}
+.fm-trip .fr-log{margin:12px 0;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+
 @media print{#fm-route-grid :is(.fr-tools,.fr-foot){display:none}#fm-route-grid .fr-scroll{max-height:none;overflow:visible}#fm-route-grid thead{position:static}}
 </style>
 </head>
@@ -18852,7 +18902,9 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
                     && saved===Math.round((Date.parse(work.endedAt)-Date.parse(work.startedAt))/60000))
                     {
                         const reported=hosReportedAt(route,work,rosterId);
-                        const source=hosInstant(work.confirmedAt) && work.confirmedAt!==work.endedAt?'Recorded · corrected return'
+                        const source=!reported && hosInstant(work.firstDispatchReturnAt)
+                            ? (work.firstDispatchReturnAt===work.endedAt?'Recorded · dispatch return':'Recorded · corrected return')
+                            : hosInstant(work.confirmedAt) && work.confirmedAt!==work.endedAt?'Recorded · corrected return'
                             : hosInstant(route.driverReportedArrivalAt)?'Recorded · Start to dispatch confirmation'
                             : !reported?'Recorded · effective return':reported===work.endedAt?'Recorded · Start to arrival':'Recorded · corrected return';
                         return {minutes:saved,source,recorded:true,elapsed:true,rosterId};
@@ -18935,6 +18987,10 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
             if(work?.startAfterEta) lines.push(['Review start','Start was reported after the ETA.']);
             if (reported) lines.push(['I’ve arrived',clock(reported)]);
             if (work && row.driverArrivalRequestId) lines.push(['Return','Awaiting dispatch confirmation']);
+            else if (work?.endedAt && row.checkedIn===true && !reported && hosInstant(work.firstDispatchReturnAt)) {
+                lines.push(['Dispatch return',clock(work.firstDispatchReturnAt)]);
+                if (work.firstDispatchReturnAt!==work.endedAt) lines.push(['Corrected return',clock(work.endedAt)]);
+            }
             else if (work?.endedAt && row.checkedIn===true && hosInstant(row.driverReportedArrivalAt)) {
                 const firstConfirmation=hosInstant(work.confirmedAt)?work.confirmedAt:work.endedAt;
                 lines.push(['Dispatch confirmed',clock(firstConfirmation)]);
@@ -19094,7 +19150,169 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
         <DriverStaffStatus action={action}/>
     </div>;
   }
-  const RouteDetailsCard = ({row,site,date,lists,locationName,onClose,assignment,editorUid}) => {
+        const routePhases = [
+            ['loading','Loading','Driver start time','Starts the driver’s hours.'],
+            ['road','On the Road','Actual departure time','Records one warehouse departure for the crew.'],
+            ['completed','Route Completed','Return ETA','Delivery stops are complete. The driver’s hours keep running.'],
+            ['checked','Checked In','Actual return time','Records the warehouse return and ends the driver’s hours.']
+        ];
+        function routePhase(row,assignment,site,date,lists,local) {
+            const trip=assignment?.trip;
+            const id=hosRosterId(row,lists)||assignment?.driverId;
+            const work=hosSession(row,site,date,id);
+            const start=work?.startedAt||assignment?.driverAt;
+            const left=assignment?.departureAt;
+            const eta=routeCardETA(row,id);
+            const assigned=!!String(row.driver||'').trim()&&!row.driverAssignmentNeedsReview;
+            const active=date<=local.slice(0,10);
+            const complete=active && (eta!=null || !!trip?.routeCompleted || !!row.driverArrivalRequestId);
+            const kind=row.checkedIn?'checked':complete?'completed':left?'road':start?'loading':'';
+            const scheduled=trip?.scheduledDeparture||row.scheduledDeparture;
+            const plan=/^([01]\d|2[0-3]):[0-5]\d$/.test(scheduled)?scheduled:'';
+            const deadline=assigned?(morningRoute(row)?(plan&&plan<'07:00'?plan:'07:00'):plan):'';
+            const ready=assigned&&!!trip?.driver && trip.responses?.driver?.status!=='declined';
+            const due=ready && start && !work?.endedAt && !left && !complete && !row.checkedIn && !row.driverArrivedAt &&
+                deadline && date===local.slice(0,10) ? hosEtaMinutes(local.slice(-5))-hosEtaMinutes(deadline) : -1;
+            const index=routePhases.findIndex(([k])=>k===kind);
+            const label=index>=0?routePhases[index][1]:!row.driver?'Unassigned':!assigned?'Check driver':
+                !active?'Scheduled':assignment?.error?'Unavailable':trip?.responses?.driver?.status==='declined'?'Declined':'Not Started';
+            return {kind,index,label,deadline,overdue:due>=0?due:null,assigned,ready,active,start,left,eta};
+        }
+        function RoutePhaseEditor({phase,choice,assignment,row,site,date,uid,onClose}) {
+            const dialog=useRef(null);
+            const zone=ACTIVE_LOCATION_TIME_ZONE;
+            const [kind,label,field,help]=routePhases.find(([k])=>k===choice.kind);
+            const [time,setTime]=useState(''),[note,setNote]=useState(''),[occurrence,setOccurrence]=useState('');
+            const stale=choice.version!==assignment.trip?.statusVersion||choice.index!==phase.index;
+            const save=useDriverStaffAction(!stale&&!!uid);
+            useLayoutEffect(()=>{const el=dialog.current;el.showModal();return ()=>el.close();},[]);
+            const options=driverArrivalOptions(date,time,zone);
+            const instant=options.length===1?options[0]:options.includes(occurrence)?occurrence:'';
+            const estimate=kind==='completed';
+            const error=stale?'The crew updated this route. Close and review the latest times.':
+                !time?'':!options.length?'This local time does not exist.':
+                estimate?'':!instant?'Choose the correct occurrence.':
+                Date.parse(instant)>Date.now()?'Choose a time that has already passed.':
+                phase.start&&instant<phase.start?'This time is earlier than the driver’s start.':
+                kind==='checked'&&phase.left&&instant<phase.left?'Return must be at or after departure.':'';
+            const submit=()=>save.run(async current=>{
+                const sdk=await loadDashboardFunctions();
+                if(!current()||auth.currentUser?.uid!==uid||site!==ACTIVE_LOCATION||!accountCanAction(auth.currentUser,'routes','edit'))
+                    throw new Error('Reopen the route to verify access.');
+                const call=sdk.httpsCallable(sdk.getFunctions(app,'us-central1'),'crewAct');
+                await call({action:'dispatchStatus',site,date,routeId:String(row.id),expected:choice.version,
+                    changes:{kind,time:estimate?time:instant},note:note.trim()||'Manual entry by dispatch'});
+                assignment.refresh?.();
+                onClose();
+            });
+            return <dialog ref={dialog} className="fm-trip fr-dispatch" aria-label={'Record '+label} data-dashboard-edit-ignore="true"
+                onCancel={e=>{e.preventDefault();if(!save.busy)onClose();}}>
+                <div className="ft-cap"><div className="ft-row"><span className="ft-label">{row.serviceUnit||row.route} · {routeRosterDisplayName(row.driver)}</span>
+                <button className="ft-close" type="button" aria-label="Close" disabled={save.busy} onClick={onClose}>×</button></div>
+                <h2>{label}</h2><div className="ft-meta">{date} · {locationClockLabel()}</div></div>
+                <div className="fr-entry"><p>{help}</p>
+                <label>{field}<input type="time" value={time} required onChange={e=>{setTime(e.target.value);setOccurrence('');save.reset();}}/></label>
+                {!estimate&&options.length>1&&<label>Repeated hour<select value={occurrence} onChange={e=>setOccurrence(e.target.value)}>
+                  <option value="">Choose occurrence</option>{options.map(o=><option key={o} value={o}>{new Date(o).toLocaleTimeString('en-US',{timeZone:zone,timeZoneName:'short'})}</option>)}
+                </select></label>}
+                <label>Dispatch note (optional)<input value={note} maxLength={180} placeholder="e.g. Driver called from the warehouse" onChange={e=>setNote(e.target.value)}/></label>
+                {error&&<p role="alert">{error}</p>}<DriverStaffStatus action={save}/>
+                <div className="fr-entry-actions"><button type="button" disabled={save.busy} onClick={onClose}>Cancel</button>
+                <button type="button" disabled={!time||!!error||save.busy} onClick={submit}>{save.busy?'Saving…':'Save status'}</button></div>
+                </div></dialog>;
+        }
+        const phasePaths={
+            loading:'M3 7l9-4 9 4-9 4z M3 7v10l9 4 9-4V7 M12 11v10 M7.5 5l9 4v4',
+            road:'M2 6h12v11H8 M4 17H2V6 M14 9h4l4 5v3h-2 M14 17h2 M8 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M20 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+            completed:'M5 21V4m0 1c5-5 9 4 15-1v10c-6 5-10-4-15 1',
+            checked:'M2 11l10-8 10 8 M5 10v11h14V10 M8.5 14l2.5 2.5 5-5',
+            'Not Started':'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 7v5l3 2',
+            Scheduled:'M4 5h16v16H4z M4 10h16 M8 3v4 M16 3v4 M8 14h3',
+            Unassigned:'M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M2 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2 M17 9h5 M19.5 6.5v5',
+            Declined:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M6 6l12 12',
+            Unavailable:'M4 4l16 16 M3 9a14 14 0 0 1 2-1 M9 6a14 14 0 0 1 12 3 M6 13a9 9 0 0 1 5-2 M12 18h.01'
+        };
+        function PhaseIcon({kind,label}) {
+            return <svg className="fr-phase-icon" width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d={phasePaths[kind]||phasePaths[label]||'M12 3L2 21h20L12 3z M12 10v4 M12 17h.01'}/>
+            </svg>;
+        }
+        function RoutePhaseMenu({anchor,allowed,select,dismiss,route,phase,available}){
+            const list=useRef(null);
+            useLayoutEffect(()=>{
+                const el=list.current,target=anchor.current;
+                const theme=getComputedStyle(target);
+                for(const prop of ['--fr-fill','--fr-ink','--fr-sub','--fr-head','--fr-line','--fr-ok','--fr-info','--fr-tint']){
+                    el.style.setProperty(prop,theme.getPropertyValue(prop));
+                }
+                function position(){
+                    const r=target.closest('.fr-phase').getBoundingClientRect(),w=el.offsetWidth,h=el.offsetHeight;
+                    el.style.left=Math.max(8,Math.min(innerWidth-w-8,r.right-w))+'px';
+                    el.style.top=Math.max(8,r.bottom+h+12<=innerHeight?r.bottom+4:r.top-h-4)+'px';
+                }
+                const outside=e=>{if(!el.contains(e.target)&&!target.contains(e.target))dismiss(false)};
+                position();
+                (el.querySelector('button:not(:disabled)')||el).focus({preventScroll:true});
+                document.addEventListener('pointerdown',outside,true);
+                document.addEventListener('focusin',outside,true);
+                window.addEventListener('resize',position);
+                document.addEventListener('scroll',position,true);
+                return ()=>{
+                    document.removeEventListener('pointerdown',outside,true);
+                    document.removeEventListener('focusin',outside,true);
+                    window.removeEventListener('resize',position);
+                    document.removeEventListener('scroll',position,true);
+                };
+            },[anchor,available]);
+            const keyDown=e=>{
+                const items=Array.from(list.current.querySelectorAll('button:enabled'));
+                const i=items.indexOf(document.activeElement);
+                const next={ArrowUp:(i+items.length-1)%items.length,ArrowDown:(i+1)%items.length,Home:0,End:items.length-1}[e.key];
+                if(e.key==='Tab'){e.preventDefault();dismiss(true);return}
+                if(e.key==='Escape'||next!=null){
+                    e.preventDefault();e.stopPropagation();
+                    if(e.key==='Escape')dismiss(true);else items[next]?.focus();
+                }
+            };
+            return <div className="fr-phase-menu" ref={list} role="menu" tabIndex={-1} aria-label={'Route Status for '+route} data-dashboard-edit-ignore="true" onKeyDown={keyDown} onClick={e=>e.stopPropagation()}>
+                {!available&&<div role="status" className="fr-phase-unavailable">Manual updates are unavailable until the dispatch service is updated.</div>}
+                {routePhases.map(([k,v])=><button key={k} data-phase={k} role="menuitem" tabIndex={-1} type="button"
+                    disabled={!available||!allowed(k)} aria-current={phase.kind===k?'true':undefined} onClick={()=>select(k)}>
+                    <PhaseIcon kind={k}/>{v}
+                </button>)}
+            </div>;
+        }
+
+        function RoutePhaseCell({phase,assignment,row,site,date,uid,editing=false}){
+            const [choice,setChoice]=useState(null);
+            const trip=assignment?.trip;
+            const editable=!!(editing && uid && phase.ready && phase.active && !row.driverArrivalRequestId);
+            const available=!!trip?.statusVersion;
+            const allowed=k=>k==='loading'?!phase.kind:k==='road'?!!phase.start&&(phase.kind==='loading'||(phase.kind==='road'&&trip.departure?.source==='dispatch')):
+                k==='completed'?phase.kind!=='checked':true;
+            const hint=phase.overdue!=null?'Departure report missing · Due '+formatTime(phase.deadline):
+                phase.kind==='road'?'Left warehouse · '+tripClock(phase.left,date):phase.kind==='completed'&&phase.eta!=null?'Return ETA · '+hosClock(phase.eta):phase.label;
+            const anchor=useRef(null),[open,setOpen]=useState(false);
+            const route=row.serviceUnit||row.route||row.id;
+            const dismiss=restore=>{setOpen(false);if(restore)anchor.current?.focus({preventScroll:true})};
+            const warning=phase.overdue!=null?'Overdue · '+phase.overdue+' min':'';
+            const title=<><PhaseIcon kind={phase.kind} label={phase.label}/><span>{phase.label}</span>{warning&&<small>{warning}</small>}</>;
+            return <div className="fr-phase" data-phase={phase.kind} title={hint}>
+                {editable?<button ref={anchor} className="fr-phase-badge" type="button" data-dashboard-edit-ignore="true" aria-haspopup="menu" aria-expanded={open}
+                    aria-label={'Route Status for '+route+' · '+phase.label+(warning?' · Departure report missing · '+warning:'')}
+                    onClick={e=>{e.stopPropagation();setOpen(!open)}} onKeyDown={e=>{if(e.key==='ArrowDown'){e.preventDefault();setOpen(true)}}}>
+                    {title}<svg className="fr-chevron" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 6l4 4 4-4"/></svg>
+                </button>:<span className="fr-phase-badge">{title}</span>}
+                {open&&editable&&createPortal(<RoutePhaseMenu {...{anchor,allowed,dismiss,route,phase,available}} select={kind=>{
+                    if(!available||!allowed(kind))return;
+                    dismiss(true);setChoice({kind,index:phase.index,version:trip.statusVersion});
+                }}/>,document.body)}
+
+                {choice&&editing&&uid&&createPortal(<RoutePhaseEditor {...{phase,choice,assignment,row,site,date,uid}} onClose={()=>setChoice(null)}/>,document.body)}
+            </div>;
+        }
+
+  const RouteDetailsCard = ({row,site,date,lists,locationName,onClose,assignment,editorUid,phase}) => {
             const dialog=useRef(null);
             const result=assignment?.trip||assignment?.error ? assignment : null;
             const retry=assignment.refresh;
@@ -19117,15 +19335,9 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
             const eta=routeCardETA(row,hours.rosterId || times?.driverId);
             const actual=tripClock(work?.endedAt || (hours.rosterId && row.driverArrivalRosterId===hours.rosterId ? row.driverArrivedAt : null),date);
             const returned=row.checkedIn ? actual||'Checked in' : row.driverArrivalRequestId?'Awaiting confirmation':'Not recorded';
-            const complete=!!(row.checkedIn || row.driverArrivalRequestId || assignment.trip?.routeCompleted);
-            const answers=Object.values(assignment.replies||{});
-            const pending=answers.filter(x=>x.kind==='pending').length;
-            const ready=answers.some(x=>x.kind==='confirmed') && answers.every(x=>x.kind==='confirmed'||x.label==='Not required');
-            const summary=answers.some(x=>x.kind==='declined')?'Assignment declined':pending===1?'1 reply pending':pending?pending+' replies pending':
-                answers.some(x=>x.kind==='draft')?'Not published':ready?'Crew confirmed':'';
             const waiting=result?.error?'Unavailable':!result?'Loading…':'';
-            const progress=complete?'Route completed':left?'On the road':summary?summary:driverAt?'Preparing route':waiting?'Route details':
-                !row.driver?'Awaiting assignment':date>new Date().toLocaleDateString('sv-SE',{timeZone:ACTIVE_LOCATION_TIME_ZONE})?'Scheduled':'Awaiting driver start';
+            const progress=<><PhaseIcon kind={phase.kind} label={phase.label}/>{phase.label}</>;
+            const log=assignment.trip?.lastDispatchStatus;
             const duration=live!==null?hosDuration(live)+' · Live':hours.minutes==null?'Unavailable':hosDuration(hours.minutes)+(due==='Review start'?' · Review':hours.recorded?' recorded':hours.etaMinutes!=null?' estimated':' planned');
             const driver=routeRosterDisplayName(row.driver),helper=routeRosterDisplayName(row.helper);
             const title=[row.serviceUnit,row.route].filter(Boolean).join(' · ')||'Route details';
@@ -19142,7 +19354,7 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
                         <button type="button" className="ft-close" aria-label="Close route details" onClick={onClose}>×</button></div>
                     <h2>{row.serviceUnit&&row.route?<><span className="ft-route-code">{row.serviceUnit}</span> · {row.route}</>:title}</h2>
                     <div className="ft-meta"><span>{shortDate}　·　{isSameDayRoute(row)?'Same Day':'Morning route'}</span>
-                        <b className="ft-status" data-ready={ready&&!left} data-done={complete}>{progress}</b></div>
+                        <b className="ft-status" data-phase={phase.kind}>{progress}</b></div>
                     <div className="ft-stats">{[['Stops',row.stops],['Pieces',row.pcs],['Miles',row.mileage],['Dock door',row.door]].map(([label,value])=>
                         <div key={label}><b>{String(value??'').trim()||'—'}</b><span>{label}</span></div>)}</div>
                 </div>
@@ -19163,7 +19375,8 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
                     {due&&<div className="ft-line"><span>Morning arrival</span><strong className="ft-late">{due==='Review start'?'Start later than ETA · Verify time':'Missing · Verify time'}</strong></div>}
                     {canRecord&&<MorningEntry key={JSON.stringify([row.id,hours.rosterId,work?.startedAt,row.driverArrivedAt,row.driverWorkedMinutes,row.checkedIn])}
                         row={row} site={site} date={date} driverId={hours.rosterId} work={work} uid={editorUid} refresh={retry}/>}
-                    {assignment.trip?.scheduledDeparture&&<div className="ft-line"><span>Scheduled departure</span><strong>{formatTime(assignment.trip.scheduledDeparture)} · Warehouse time</strong></div>}
+                    {phase.deadline&&<div className="ft-line"><span>Departure due</span><strong>{formatTime(phase.deadline)} · Warehouse time</strong></div>}
+                            {phase.overdue!=null&&<div className="ft-line"><span>Departure report missing</span><strong className="fr-overdue">Overdue · {phase.overdue} min</strong></div>}
                     <div className="ft-line"><span>{helper?'Left warehouse · Both':'Left warehouse'}</span><strong>{left||waiting||'Not recorded'}</strong></div>
                     <div className="ft-line"><span>Return ETA</span><strong>{eta==null?'Not sent':hosClock(eta)}</strong></div>
                     <div className="ft-line" data-returned={!!row.checkedIn}><span>Warehouse return</span><strong>{returned}</strong></div>
@@ -19171,7 +19384,8 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
                         <p>{live!==null?'Driver started at '+driverAt+'.'+(hours.recorded?' Dispatch record · '+hosDuration(hours.minutes):hours.source==='Estimated · plan'?' Planned · '+hosDuration(hours.minutes):''):
                             hours.recorded?hours.source:driverAt?'Driver started at '+driverAt+'. Helper attendance is separate.':
                             driver?'Actual hours begin with '+driver.split(' ')[0]+'’s verified start.':'Only the driver’s time counts toward HOS.'}</p></div>
-                    {assignment.manager}
+                    {log&&<div className="fr-log"><b>Dispatch · {routePhases.find(([key])=>key===log.kind)?.[1]}</b> · {log.actorName} · {tripClock(log.recordedAt,date)}<br/>{log.note}</div>}
+                            {assignment.manager}
                 </div>
                 <div className="ft-footer"><span>Route details</span><span role="status">{result?.error?
                     <>Attendance unavailable. <button type="button" className="ft-retry" onClick={retry}>Retry</button></>:
@@ -19179,7 +19393,7 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
             </dialog>;
         };
         // A view over the original route rows. Edits, row numbers and exports retain dispatch order.
-        const routeLabels = {cnt:'#',stops:'Stops',mileage:'Miles',uniform:'Uniform',returned:'Returns',checkedIn:'Check in'};
+        const routeLabels = {cnt:'#',stops:'Stops',mileage:'Miles',uniform:'Uniform',returned:'Returns',checkedIn:'Route Status'};
         const routeSequence = new Intl.Collator('en',{numeric:true,sensitivity:'base'});
         const openRaisedRoute = event => {
             if (event.defaultPrevented || !event.currentTarget.contains(event.target) ||
@@ -19197,13 +19411,17 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
             const [sort,setSort]=useState(null);
             const scroll=useRef(null);
             useLayoutEffect(()=>{if(scroll.current)scroll.current.scrollTop=0;},[filter,query,sort]);
+            const [tick,setTick]=useState(()=>Date.now());
+            useEffect(()=>{const interval=setInterval(()=>setTick(Date.now()),15000);return ()=>clearInterval(interval);},[]);
+            const local=taskDueInput(new Date(tick),ACTIVE_LOCATION_TIME_ZONE);
             const records=rows.map((row,rowIndex)=>{
                 const assignment=assignmentFor(row);
-                if(editing)return {row,rowIndex,assignment};
+                const phase=routePhase(row,assignment,site,date,lists,local);
+                if(editing)return {row,rowIndex,assignment,phase};
                 const eta=routeCardETA(row,hosRosterId(row,lists)||assignment?.driverId);
                 const arrived=!!row.checkedIn;
                 const pending=!arrived && eta==null && ['driver','helper'].some(role=>row[role]&&assignment?.replies?.[role]?.kind==='pending');
-                return {row,rowIndex,assignment,eta,arrived,pending,issue:!row.uniform,
+                return {row,rowIndex,assignment,phase,eta,arrived,pending,issue:!row.uniform,
                     edge:arrived?'arrived':pending?'pending':eta!=null?'eta':'none'};
             });
             if(editing)return children(records,null,null);
@@ -19216,13 +19434,14 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
                 .some(k=>String(r.row[k]??'').toLowerCase().includes(q))));
             const sortBy=key=>setSort(prev=>prev?.key!==key?{key,dir:1}:prev.dir===1?{key,dir:-1}:null);
             if(sort){
-                const value=({row,rowIndex,eta})=>{
+                const value=({row,rowIndex,eta,phase})=>{
                     switch(sort.key){
                         case 'cnt':return rowIndex;
                         case 'returned':return routeReturnLabel(row);
                         case 'hos':return routeHOS(row,site,date,lists).minutes;
                         case 'timeOffDock':return eta;
-                        case 'uniform':case 'checkedIn':return Number(!!row[sort.key]);
+                        case 'checkedIn':return phase.index;
+                        case 'uniform':return Number(!!row[sort.key]);
                         case 'cube':case 'mileage':case 'pcs':case 'stops':{
                             const n=row[sort.key];
                             return n!=null&&n!==''&&Number.isFinite(+n)?+n:n;
@@ -19237,6 +19456,9 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
                     return sort.dir*(typeof a==='number'&&typeof b==='number'?a-b:routeSequence.compare(a,b));
                 });
             }
+            const assigned=records.filter(r=>r.phase.assigned);
+            const overdue=assigned.filter(r=>r.phase.overdue!=null);
+            const reports=assigned.filter(r=>r.phase.left).length;
             const keyItems=[['confirmed','Confirmed personally'],['contractor','Confirmed by contractor'],['pending','Pending'],['neutral','No confirmation required']];
             const kinds=new Set(records.flatMap(r=>Object.values(r.assignment?.replies||{}).map(a=>a.kind)));
             if(kinds.has('draft'))keyItems.push(['draft','Not published']);
@@ -19253,6 +19475,10 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
                             <input type="search" placeholder="Find route, door, or name" aria-label="Search routes" value={query} onChange={event=>setQuery(event.target.value)}/>
                         </label>
                     </div>
+                    {!!assigned.length&&date===local.slice(0,10)&&<div className="fr-loadout">
+                        <b>Load-out · {reports} of {assigned.length} departures reported</b>
+                        {overdue.map(({row,phase})=><strong key={row.id}>{row.serviceUnit||row.route||row.driver} · Departure report missing · {phase.overdue} min overdue</strong>)}
+                    </div>}
                     <div className="fr-key" role="group" aria-label="Table legend">
                         <div><b>Row edge</b><span><i data-edge="pending"/>Pending reply</span><span><i data-edge="eta"/>ETA received</span><span><i data-edge="arrived"/>Checked in</span></div>
                         <div><b>Crew replies</b>{keyItems.map(([kind,label])=><span key={kind}><CrewGlyph kind={kind}/>{label}</span>)}</div>
@@ -19272,7 +19498,7 @@ const TeamAssignmentReport = ({data, activeDate, displayDateString, preloadSched
             const trigger=useRef(null);
             const dismiss=()=>{
                 setOpen(false);
-                requestAnimationFrame(()=>trigger.current?.focus({preventScroll:true}));
+                requestAnimationFrame(()=>{if(document.activeElement===document.body)trigger.current?.focus({preventScroll:true});});
             };
             return <>
                 <button type="button" ref={trigger} className="fm-trip-link" aria-haspopup="dialog" aria-expanded={open}
@@ -29187,14 +29413,14 @@ function LeadershipAccessPage(){
                                     </div>
                                     <div className={`overflow-x-auto ${isRoutesFullscreen ? 'flex-1 overflow-y-auto' : ''}`}>
                                         <CrewStaffPanel auth={auth} uid={user?.uid} site={ACTIVE_LOCATION} date={activeDate} rows={data.routeTable}
-                                            canEdit={canEditSection('routes')} editing={isEditing||isLoading}>
+                                            canEdit={canEditSection('routes')} editing={isLoading}>
                                         {assignmentFor=><RaisedRouteTable key={JSON.stringify([user?.uid,ACTIVE_LOCATION,activeDate,isEditing])} rows={data.routeTable||[]} assignmentFor={assignmentFor} editing={isEditing} site={ACTIVE_LOCATION} date={activeDate} lists={masterLists}>
                                 {(visible,sort,sortBy)=><table className="w-full text-center align-middle border-collapse min-w-[1200px]" style={{ backgroundColor: '#1e293b', color: '#f8fafc', borderCollapse: 'collapse', width: '100%' }}>
                                             <thead>
                                                 <tr className="bg-slate-900/80" style={{ backgroundColor: '#0f172a' }}>
                                                     {ROUTE_COLUMNS.map((col, idx) => (
                                                         <th key={col.key} scope="col" data-field={col.key} aria-sort={sort?.key===col.key?(sort.dir===1?'ascending':'descending'):undefined} className={`px-2 py-2 text-[9px] font-black uppercase text-slate-400 tracking-wider sticky top-0 bg-slate-900/90 backdrop-blur-sm ${col.width} whitespace-nowrap`} style={{ padding: '8px 8px', textAlign: 'center', borderBottom: '1px solid #334155', color: '#94a3b8' }}>
-                                                            {isEditing?col.label:<button type="button" className="fr-sort" data-dashboard-edit-ignore="true" onClick={()=>sortBy(col.key)} title={'Sort by '+(routeLabels[col.key]||col.label)}>{routeLabels[col.key]||col.label}{(col.key==='driver'||col.key==='helper')&&<span className="fr-reply-label" data-panel-screenshot-ignore="true" aria-hidden="true">Reply</span>}</button>}
+                                                            {isEditing?(col.key==='checkedIn'?'Route Status':col.label):<button type="button" className="fr-sort" data-dashboard-edit-ignore="true" onClick={()=>sortBy(col.key)} title={'Sort by '+(routeLabels[col.key]||col.label)}>{routeLabels[col.key]||col.label}{(col.key==='driver'||col.key==='helper')&&<span className="fr-reply-label" data-panel-screenshot-ignore="true" aria-hidden="true">Reply</span>}</button>}
                                                         </th>
                                                     ))}
                                             {!isEditing && <th scope="col" data-panel-screenshot-ignore="true" className="px-2 py-2 text-[9px] font-black uppercase tracking-wider sticky top-0 bg-slate-900/90 text-slate-400 whitespace-nowrap" style={{borderBottom:'1px solid #334155'}}>Details</th>}
@@ -29205,9 +29431,9 @@ function LeadershipAccessPage(){
                                     {visible.length===0 ? (
                                                     <tr><td colSpan={ROUTE_COLUMNS.length + 1} className="py-12 text-center text-slate-500 text-sm font-bold uppercase tracking-widest italic">{data.routeTable?.length?'No routes match this view.':'No routes added for this date.'}</td></tr>
                                                 ) : (
-                                                    visible.map(({row,rowIndex,assignment,edge,eta}) => {
+                                                    visible.map(({row,rowIndex,assignment,edge,eta,phase}) => {
                                                 return (
-                                                        <tr key={row.id} {...(isEditing && routeRowDrag.rowProps(rowIndex))} data-edge={edge} onClick={isEditing||isLoading?undefined:openRaisedRoute} className="hover:bg-slate-700/30 transition-colors group" style={{ backgroundColor: '#1e293b' }}>
+                                                        <tr key={row.id} {...(isEditing && routeRowDrag.rowProps(rowIndex))} data-edge={edge} data-overdue={phase.overdue!=null} onClick={isEditing||isLoading?undefined:openRaisedRoute} className="hover:bg-slate-700/30 transition-colors group" style={{ backgroundColor: '#1e293b' }}>
                                                             {ROUTE_COLUMNS.map((col, colIdx) => {
                                                                 const val = col.key==='cnt'?String(rowIndex+1):col.key==='returned' && !isEditing?routeReturnLabel(row):row[col.key];
                                                                 const listItems = ['drivers', 'helpers'].includes(col.list) ? routePeopleOptions[col.list] : (masterLists[col.list] || []);
@@ -29217,12 +29443,11 @@ function LeadershipAccessPage(){
                                                                 return (
                                                                     <td key={colIdx} data-field={col.key} className={`px-2 py-1 text-[10px] border-r border-slate-700/30 last:border-r-0 align-middle text-center ${col.width} ${col.noWrap ? 'whitespace-nowrap' : 'break-words'}`} style={{ padding: '4px 8px', borderBottom: '1px solid #334155', borderRight: '1px solid #334155', color: '#e2e8f0', whiteSpace: col.noWrap ? 'nowrap' : 'normal' }}>
                                                                         <CellContent {...cellProps}>
-                                                                        {!isEditing ? (
-                                                                            col.type === 'checkbox' ? (
-                                                                                <div className="flex items-center justify-center gap-1.5" data-indicator={val?'good':'none'} style={{ color: val ? '#10b981' : '#64748b', fontWeight: 'bold' }}>
-                                                                                    {val ? <CheckCircle2 className="w-3 h-3" /> : <Minus className="w-3 h-3" />} <span>{val ? 'Yes' : 'No'}</span>
-                                                                                </div>
-                                                                            ) : col.type === 'custom_uniform' ? (
+                                                                        {col.key==='checkedIn' ? (
+                                                                            <RoutePhaseCell key={JSON.stringify([user?.uid,ACTIVE_LOCATION,activeDate,row.id,assignment?.driverId])} phase={phase} assignment={assignment} row={row} site={ACTIVE_LOCATION} date={activeDate}
+                                                                                editing={isEditing} uid={!isLoading&&canEditSection('routes')&&accountCanAction(user,'routes','edit')?user?.uid:null}/>
+                                                                        ) : !isEditing ? (
+                                                                            col.type === 'custom_uniform' ? (
                                                                                 <div className="flex items-center justify-center gap-1.5" data-indicator={row.uniform?'yes':'issue'} style={{ color: row.uniform ? '#10b981' : '#f59e0b', fontWeight: 'bold' }}>
                                                                                     {row.uniform ? (
                                                                                         <svg data-uniform-thumb="" role="img" aria-label="In uniform" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" style={{color:'var(--fr-ok, #10b981)'}}>
@@ -29256,8 +29481,6 @@ function LeadershipAccessPage(){
                                                                                 <RouteFilingPicker row={row} field={col.key} choices={listItems} drivers={col.key==='helper'?routePeopleOptions.drivers:[]}
                                                                                     disabled={!accountCanAction(user,'routes','edit') && !(accountCanAction(user,'routes','add') && !savedDailySnapshot.data?.routeTable?.some(r=>r.id===row.id))}
                                                                                     onChoose={rosterId=>applyLocalRouteTableChange(data.routeTable,{routeId:row.id,field:col.key,rosterId})}/>
-                                                                            ) : col.type === 'checkbox' ? (
-                                                                                <input type="checkbox" className="w-4 h-4 rounded border-slate-600 bg-slate-900 cursor-pointer" checked={!!val} disabled={col.key==='checkedIn' && !val && !!row.driverArrivalRequestId} title={col.key==='checkedIn' && !val && row.driverArrivalRequestId?'Acknowledge the pending arrival in Notifications':undefined} onChange={(e) => { const nd = JSON.parse(JSON.stringify(data)); const r = nd.routeTable.find(r => r.id === row.id); if (r) { r[col.key] = e.target.checked; applyLocalRouteTableChange(nd.routeTable); } }} />
                                                                             ) : col.type === 'custom_uniform' ? (
                                                                                 <div className="flex items-center justify-center gap-2">
                                                                                     <input type="checkbox" className="w-4 h-4 rounded border-slate-600 cursor-pointer shrink-0" checked={!!row.uniform} onChange={(e) => { const nd = JSON.parse(JSON.stringify(data)); const r = nd.routeTable.find(r => r.id === row.id); if (r) { r.uniform = e.target.checked; applyLocalRouteTableChange(nd.routeTable); } }} />
@@ -29274,7 +29497,7 @@ function LeadershipAccessPage(){
                                                                 );
                                                             })}
                                                 {!isEditing && <td className="px-2 py-1 whitespace-nowrap text-center" data-panel-screenshot-ignore="true" data-dashboard-edit-ignore="true" style={{borderBottom:'1px solid #334155'}}>
-                                                    <RouteDetailsLink assignment={assignment} editorUid={!isLoading&&canEditSection('routes')&&accountCanAction(user,'routes','edit')?user?.uid:null} key={JSON.stringify([user?.uid,ACTIVE_LOCATION,activeDate,row.id,row.driver,row.helper,row.driverRosterId,row.helperRosterId])}
+                                                    <RouteDetailsLink phase={phase} assignment={assignment} editorUid={!isLoading&&canEditSection('routes')&&accountCanAction(user,'routes','edit')?user?.uid:null} key={JSON.stringify([user?.uid,ACTIVE_LOCATION,activeDate,row.id,row.driver,row.helper,row.driverRosterId,row.helperRosterId])}
                                                         row={row} site={ACTIVE_LOCATION} date={activeDate} lists={masterLists} locationName={locationName}/>
                                                 </td>}
                                                             {isEditing && (
