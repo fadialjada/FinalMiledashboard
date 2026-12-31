@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <script id="fmo-web-update" data-release="d9bcd2e28a4d2e7b1004">
+    <script id="fmo-web-update" data-release="341649982a48898051dc">
 // Inline in the web page only. A release is the content of the page, not a date.
 // Check its small header independently of Safari's page and history caches.
 (() => {
@@ -9369,6 +9369,10 @@ html[data-dashboard-theme=grey] [data-route-panel=edit] .fr-phase{--fr-page:#191
 :is(#fm-route-grid,[data-route-panel=edit]) .fr-phase [aria-expanded=true] .fr-chevron{transform:rotate(180deg)}
 :is(#fm-route-grid,[data-route-panel=edit]) .fr-phase small{color:var(--fr-wait);border-inline-start:1px solid var(--fr-line);padding-inline-start:5px;font-size:11px;line-height:14px;font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums}
 #fm-route-grid tbody td [data-indicator=issue]{white-space:nowrap;max-width:none}
+/* In view mode size the last two columns to their content. Edit keeps its dropdown width. */
+#fm-route-grid table :is(th,td):is([data-field=checkedIn],:last-child:not([colspan])){width:1%!important}
+#fm-route-grid .fr-phase .fr-phase-badge{min-width:0;padding-inline:0;justify-content:center}
+#fm-route-grid table :is(th,td):is([data-field=stops],[data-field=pcs],[data-field=cube],[data-field=mileage],[data-field=hos]){width:4%!important;text-align:center!important}
 .fr-phase-icon{display:inline-block;flex:none;vertical-align:middle}
 dialog.fm-trip .ft-status[data-phase]{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:0;color:var(--fmo-theme-muted,#b6c7de);background:transparent;border-radius:0}
 dialog.fm-trip .ft-status[data-phase=road]{color:var(--fmo-theme-ink,#eff6ff)}
